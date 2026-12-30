@@ -1,11 +1,14 @@
-export async function analyzeDocument(file) {
+export async function analyzeDocument(file, onResponse) {
+  if (import.meta.env.MODE === 'demo') throw new Error('В демоверсии загрузка отключена.')
   const body = new FormData()
   body.append('file', file)
+  body.append('preview', 'true')
   const response = await fetch('/api/documents/analyze', {
     method: 'POST',
     body,
   })
   let payload
+  if (response.ok) onResponse?.()
   try {
     payload = await response.json()
   } catch {
@@ -16,12 +19,14 @@ export async function analyzeDocument(file) {
   return payload
 }
 export async function downloadReport(result) {
+  if (import.meta.env.MODE === 'demo') throw new Error('В демоверсии выгрузка отключена.')
+  const { previewText, ...report } = result
   const response = await fetch('/api/documents/report', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify(result),
+    body: JSON.stringify(report),
   })
   if (
     !response.ok ||

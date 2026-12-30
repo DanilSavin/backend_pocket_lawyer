@@ -7,7 +7,7 @@ const labels = {
   MEDIUM: 'Требует внимания',
   LOW: 'Низкий риск',
 }
-export default function AnalysisResult({ result, file }) {
+export default function AnalysisResult({ result, file, sample }) {
   const [openedFindingAction, setOpenedFindingAction] = useState(null)
   const [downloadingReport, setDownloadingReport] = useState(false)
   const [error, setError] = useState('')
@@ -15,6 +15,15 @@ export default function AnalysisResult({ result, file }) {
   const [view, setView] = useState('analysis')
   const [selected, setSelected] = useState(null)
   const findings = result.findings || []
+  function returnToFinding() {
+    setView('analysis')
+    if (selected === null || tab !== 'risks') return
+    requestAnimationFrame(() => {
+      const card = document.getElementById('finding-'+selected)
+      card?.focus({preventScroll:true})
+      card?.scrollIntoView({block:'start'})
+    })
+  }
   function toggleFindingAction(index, action) {
     const next = `${index}-${action}`
     setOpenedFindingAction((current) => (current === next ? null : next))
@@ -35,15 +44,15 @@ export default function AnalysisResult({ result, file }) {
       <div className="file-toolbar">
         <div>
           <strong>{result.fileName}</strong>
-          <span className="analysis-complete">● Разбор готов</span>
+          <span className="analysis-complete">{sample ? 'Учебный пример' : 'Разбор готов'}</span>
         </div>
-        <button
+        {!sample && <button
           className="secondary"
           disabled={downloadingReport}
           onClick={handleDownload}
         >
-          {downloadingReport ? 'Собираем PDF…' : '↓ Скачать PDF'}
-        </button>
+          {downloadingReport ? 'Собираем PDF…' : 'Скачать PDF'}
+        </button>}
       </div>
       {error && (
         <p className="error" role="alert">
@@ -53,7 +62,7 @@ export default function AnalysisResult({ result, file }) {
       <div className="mobile-view-switch" aria-label="Режим просмотра">
         <button
           aria-pressed={view === 'analysis'}
-          onClick={() => setView('analysis')}
+          onClick={returnToFinding}
         >
           Разбор
         </button>
@@ -67,17 +76,26 @@ export default function AnalysisResult({ result, file }) {
       <div className={`review-workspace view-${view}`}>
         <DocumentPreview
           file={file}
+          previewText={result.previewText}
+          view={view}
           findings={findings}
           selected={selected}
-          onBack={() => setView('analysis')}
+          onBack={returnToFinding}
         />
         <section className="analysis-panel">
           <div className="panel-heading">
-            <h2>Результат разбора</h2>
+            <h2>Разбор договора</h2>
           </div>
           <div className={`risk ${result.riskLevel}`}>
             <strong>{labels[result.riskLevel] || 'Требует внимания'}</strong>
             <span>Замечаний: {findings.length}</span>
+            <div className="levels">
+              {['HIGH','MEDIUM','LOW'].map(level=>{
+                const count=findings.filter(f=>(f.severity || 'MEDIUM')===level).length
+                return count>0 && <span key={level} className={level}>{count} · {labels[level]}</span>
+              })}
+              <span className="positive">{result.strengths?.length || 0} · Сильные стороны</span>
+            </div>
           </div>
           <div
             className="result-tabs"
@@ -121,6 +139,9 @@ export default function AnalysisResult({ result, file }) {
                       showClause={(index) => {
                         setSelected(index)
                         setView('document')
+                        if (selected === index && view === 'document') {
+                          document.querySelector('.document-panel mark, .selected-excerpt')?.scrollIntoView({block:'center'})
+                        }
                       }}
                       selected={selected === index}
                     />

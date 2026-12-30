@@ -9,19 +9,22 @@ export default function FindingCard({
   return (
     <div
       className={`finding ${finding.severity || 'MEDIUM'} ${selected ? 'selected' : ''}`}
-      key={index}
+      id={`finding-${index}`}
+      tabIndex={-1}
     >
-      <span className={`dot ${finding.severity}`} aria-hidden="true" />
+      <span className="level">{{HIGH:'Существенный риск',LOW:'Низкий риск'}[finding.severity] || 'Стоит уточнить'}</span>
       <div>
         <h3> {finding.title} </h3>
-        {finding.clause && (
+        {(finding.clause || finding.quote) && (
           <button className="finding-clause" onClick={() => showClause(index)}>
-            Пункт {finding.clause} ↗
+            {finding.clause ? 'Показать пункт '+finding.clause : 'Показать цитату'}
           </button>
         )}
         {finding.quote && <blockquote>«{finding.quote}»</blockquote>}
-        <p> {finding.description} </p>
-        <b> Что сделать:</b> {finding.recommendation}
+        <b>Что это значит для вас</b>
+        <p>{finding.description}</p>
+        <b>Что можно сделать</b>
+        <p>{finding.recommendation}</p>
         <div className="finding-actions">
           <button
             type="button"

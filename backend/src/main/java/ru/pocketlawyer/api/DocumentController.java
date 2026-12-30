@@ -1,6 +1,8 @@
 package ru.pocketlawyer.api;
 
 import ru.pocketlawyer.service.LegalAnalysisService;
+import ru.pocketlawyer.service.DocumentTextExtractor;
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import ru.pocketlawyer.service.GigaChatException;
 import ru.pocketlawyer.service.ReportPdfService;
 import org.springframework.http.HttpStatus;
@@ -20,18 +22,34 @@ public class DocumentController {
     private final LegalAnalysisService analysisService;
     private final ReportPdfService reportPdfService;
 
-    public DocumentController(LegalAnalysisService analysisService, ReportPdfService reportPdfService) {
+    private final DocumentTextExtractor extractor;
+
+    public DocumentController(LegalAnalysisService analysisService, ReportPdfService reportPdfService,
+                              DocumentTextExtractor extractor) {
+        this.extractor = extractor;
         this.analysisService = analysisService;
         this.reportPdfService = reportPdfService;
     }
 
     @PostMapping(value = "/analyze", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public AnalysisResponse analyze(@RequestParam("file") MultipartFile file) throws IOException {
+    public WebAnalysis analyze(@RequestParam("file") MultipartFile file,
+                               @RequestParam(value = "preview", defaultValue = "false") boolean preview) {
         if (file.isEmpty()) throw new ApiException("Выберите непустой файл.");
-        log.info("Получен документ для анализа: name={}, sizeBytes={}, contentType={}",
-                file.getOriginalFilename(), file.getSize(), file.getContentType());
-        return analysisService.analyze(file);
+        var result = analysisService.analyze(file);
+        String text = null;
+        if (preview && !result.fileName().toLowerCase(java.util.Locale.ROOT).endsWith(".txt")) {
+            try {
+                text = extractor.extract(file);
+            } catch (IOException | RuntimeException e) {
+                log.warn("Предпросмотр недоступен, возвращаем разбор без текста");
+            }
+        }
+        return new WebAnalysis(result, text);
     }
+
+    public record WebAnalysis(@JsonUnwrapped AnalysisResponse analysis,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+            String previewText) {}
 
     @PostMapping(value = "/report", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_PDF_VALUE)
     public org.springframework.http.ResponseEntity<byte[]> report(@RequestBody AnalysisResponse analysis) {
