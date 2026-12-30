@@ -45,7 +45,18 @@ class TelegramMessageHandlerTest {
         verifyNoInteractions(client, analysis, pdf);
     }
 
-    @Test void hidesProviderErrorsFromUsers() throws Exception {
+    @Test void namesGigaChatOnlyForAnalysisFailures() throws Exception {
+        when(client.download("id")).thenReturn(new byte[]{1, 2, 3, 4});
+        when(analysis.analyze(any())).thenThrow(new GigaChatException("internal details"));
+        handler.handle(json.readTree("""
+            {"message":{"chat":{"id":123,"type":"private"},"document":{
+              "file_name":"contract.txt","file_size":4,"file_id":"id"}}}
+            """));
+        verify(client).message(123L, GigaChatException.USER_MESSAGE);
+        verifyNoInteractions(pdf);
+    }
+
+    @Test void hidesTelegramDownloadErrorsFromUsers() throws Exception {
         when(client.download("id")).thenThrow(new TelegramApiException("internal credentials"));
         handler.handle(json.readTree("""
             {"message":{"chat":{"id":123,"type":"private"},"document":{

@@ -5,6 +5,7 @@ import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 import ru.pocketlawyer.service.DocumentTextExtractor;
+import ru.pocketlawyer.service.GigaChatException;
 import ru.pocketlawyer.service.LegalAnalysisService;
 import ru.pocketlawyer.service.ReportPdfService;
 
@@ -15,6 +16,15 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class DocumentPreviewTest {
+    @Test
+    void namesProviderWithoutExposingTechnicalDetails() {
+        var controller = new DocumentController(mock(LegalAnalysisService.class),
+                mock(ReportPdfService.class), new DocumentTextExtractor());
+        var error = controller.handle(new GigaChatException("GigaChat: upstream error"));
+        assertTrue(error.message().contains("GigaChat"));
+        assertFalse(error.message().contains("upstream error"));
+    }
+
     @Test
     void includesExtractedTextOnlyOnRequestAndKeepsReportFields() throws Exception {
         var buffer = new ByteArrayOutputStream();

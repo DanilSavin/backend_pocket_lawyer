@@ -68,7 +68,7 @@ public class DocumentController {
     @ExceptionHandler(GigaChatException.class)
     public ErrorResponse handle(GigaChatException e) {
         log.warn("Ошибка интеграции GigaChat: {}", e.getMessage());
-        return new ErrorResponse(e.getMessage());
+        return new ErrorResponse(GigaChatException.USER_MESSAGE);
     }
 
     public record ErrorResponse(String message) {}

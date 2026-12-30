@@ -6,6 +6,12 @@ import org.springframework.mock.web.MockMultipartFile;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AnalysisResponseParserTest {
+    @Test void usesNeutralFallbackWhenSummaryIsMissing() {
+        var parser = new AnalysisResponseParser(new ObjectMapper());
+        var file = new MockMultipartFile("file", "contract.txt", "text/plain", new byte[]{1});
+        assertEquals("Не удалось составить резюме договора.", parser.parse(file, "{}").summary());
+    }
+
     @Test void keepsOverallRiskIndependentOfIndividualFindings() {
         var parser = new AnalysisResponseParser(new ObjectMapper());
         var file = new MockMultipartFile("file", "contract.txt", "text/plain", new byte[]{1});

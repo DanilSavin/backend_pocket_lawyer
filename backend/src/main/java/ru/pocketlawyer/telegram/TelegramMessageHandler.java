@@ -32,7 +32,7 @@ public class TelegramMessageHandler {
         if (document.isMissingNode()) {
             telegram.message(chatId, "Пришлите договор файлом PDF, DOCX или TXT до 20 МБ. "
                     + "Я верну краткое заключение и PDF с рисками и рекомендациями. "
-                    + "Документ будет передан в GigaChat для анализа. Результат ИИ может содержать ошибки.");
+                    + "Для анализа я передам весь файл внешнему сервису. ИИ может ошибаться.");
             return;
         }
         try {
@@ -63,7 +63,9 @@ public class TelegramMessageHandler {
         } catch (RuntimeException e) {
             // Exceptions from HTTP clients may contain credentials or document data; do not log their messages.
             log.warn("Ошибка обработки документа Telegram: {}", e.getClass().getSimpleName());
-            telegram.message(chatId, "Не удалось завершить анализ. Попробуйте отправить файл позже.");
+            telegram.message(chatId, e instanceof GigaChatException
+                    ? GigaChatException.USER_MESSAGE
+                    : "Не удалось завершить анализ. Попробуйте отправить файл позже.");
         }
     }
 

@@ -35,7 +35,7 @@ public class AnalysisResponseParser {
             log.info("Структурированный ответ GigaChat обработан: strengths={}, weaknesses={}, riskLevel={}",
                     strengths.size(), findings.size(), overallRiskLevel);
             return new AnalysisResponse(file.getOriginalFilename(), file.getSize(),
-                    answer.path("summary").asText("GigaChat не сформировал резюме."), strengths, overallRiskLevel, findings,
+                    answer.path("summary").asText("Не удалось составить резюме договора."), strengths, overallRiskLevel, findings,
                     "Информационный анализ на основе ИИ, не является юридической консультацией. Для значимой сделки обратитесь к юристу.");
         } catch (IOException e) {
             throw new GigaChatException("GigaChat вернул ответ в неожиданном формате. Повторите запрос.", e);

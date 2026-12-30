@@ -35,7 +35,7 @@ export default function UploadForm({file,loading,phase,error,select,clear,submit
       <label className="choose">Выбрать файл<input type="file" accept=".pdf,.docx,.txt" onChange={e=>{select(e.target.files[0]);e.target.value=''}}/></label>}
     <div className="notice">
       <svg width="20" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v4"/></svg>
-      {demo?'Ваши файлы не нужны. В демоверсии ничего не отправляется.':'Только после подтверждения мы передадим файл целиком в GigaChat для анализа.'}
+      {demo?'Ваши файлы не нужны. В демоверсии ничего не отправляется.':'Только после подтверждения мы передадим весь файл внешнему сервису для анализа.'}
     </div>
   </form>
 }
