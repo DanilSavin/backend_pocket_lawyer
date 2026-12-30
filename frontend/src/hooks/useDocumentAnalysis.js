@@ -1,50 +1,42 @@
-import { useCallback, useState } from 'react'
+import { useState } from 'react'
 import { analyzeDocument } from '../api/documents'
-export default function useDocumentAnalysis() {
-  const [file, setFile] = useState(null)
-  const [pendingResult, setResult] = useState(null)
-  const [progressComplete, setProgressComplete] = useState(false)
-  const [error, setError] = useState('')
-  const [requestLoading, setLoading] = useState(false)
-  const loading = requestLoading || Boolean(pendingResult && !progressComplete)
-  const result = progressComplete ? pendingResult : null
-  const finishProgress = useCallback(() => setProgressComplete(true), [])
-  function handleFileChange(event) {
-    const selected = event.target.files?.[0] || null
-    setResult(null)
-    setError('')
+import { demo, example } from '../example'
+export default function useDocumentAnalysis(){
+  const [file,setFile]=useState(null)
+  const [result,setResult]=useState(null)
+  const [error,setError]=useState('')
+  const [phase,setPhase]=useState('')
+  const loading=Boolean(phase)
+  function clear(){
     setFile(null)
-    if (!selected) return
-    if (!/\.(pdf|docx|txt)$/i.test(selected.name)) {
-      setError('Выберите PDF, DOCX или TXT.')
-    } else if (!selected.size || selected.size > 40 * 1024 * 1024) {
-      setError('Выберите непустой файл размером до 40 МБ.')
-    } else {
-      setFile(selected)
-    }
-  }
-  async function submit(event) {
-    event.preventDefault()
-    if (loading || !file) return
-    setLoading(true)
-    setProgressComplete(false)
-    setError('')
     setResult(null)
-    try {
-      setResult(await analyzeDocument(file))
-    } catch (e) {
-      setError(e.message || 'Не удалось обработать документ.')
-    } finally {
-      setLoading(false)
-    }
+    setError('')
   }
-  return {
-    file,
-    result,
-    error,
-    loading,
-    handleFileChange,
-    submit,
-    finishProgress,
+  function select(next){
+    if (!next || loading) return
+    clear()
+    if (!/\.(pdf|docx|txt)$/i.test(next.name)) setError('Выберите PDF, DOCX или TXT.')
+    else if (!next.size || next.size>40*1024*1024) setError('Выберите непустой файл размером до 40 МБ.')
+    else setFile(next)
   }
+  async function submit(event){
+    event.preventDefault()
+    if (!file || loading) return
+    setPhase('waiting')
+    setError('')
+    try{
+      if (demo) {
+        await new Promise(resolve=>setTimeout(resolve,1100))
+        setPhase('reading')
+        await new Promise(resolve=>setTimeout(resolve,900))
+        setResult(example)
+      } else {
+        setResult(await analyzeDocument(file,()=>setPhase('reading')))
+      }
+      window.scrollTo(0,0)
+    } catch(e){
+      setError(e.message || 'Не удалось проверить договор. Попробуйте ещё раз.')
+    } finally {setPhase('')}
+  }
+  return {file,result,error,loading,phase,select,clear,submit}
 }
