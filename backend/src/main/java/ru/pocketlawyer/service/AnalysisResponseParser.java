@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
 import ru.pocketlawyer.api.AnalysisResponse;
+import ru.pocketlawyer.rag.LegalContext;
 import org.springframework.web.multipart.MultipartFile;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,6 +18,10 @@ public class AnalysisResponseParser {
     private final ObjectMapper json;
     public AnalysisResponseParser(ObjectMapper json) { this.json = json; }
     public AnalysisResponse parse(MultipartFile file, String modelAnswer) {
+        return parse(file, modelAnswer, LegalContext.EMPTY);
+    }
+
+    public AnalysisResponse parse(MultipartFile file, String modelAnswer, LegalContext context) {
         try {
             JsonNode answer = json.readTree(extractJson(modelAnswer));
             List<String> strengths = new ArrayList<>();
@@ -30,13 +35,16 @@ public class AnalysisResponseParser {
                     item.path("clause").asText(),
                     item.path("quote").asText(),
                     item.path("explanation").asText(),
-                    item.path("suggestedRevision").asText())));
+                    item.path("suggestedRevision").asText(),
+                    context.resolve(item.path("lawIds"), item.path("quote").asText()))));
             String overallRiskLevel = overallRiskLevel(answer.path("riskLevel").asText());
             log.info("Структурированный ответ GigaChat обработан: strengths={}, weaknesses={}, riskLevel={}",
                     strengths.size(), findings.size(), overallRiskLevel);
             return new AnalysisResponse(file.getOriginalFilename(), file.getSize(),
                     answer.path("summary").asText("Не удалось составить резюме договора."), strengths, overallRiskLevel, findings,
-                    "Информационный анализ на основе ИИ, не является юридической консультацией. Для значимой сделки обратитесь к юристу.");
+                    (context.sources().isEmpty() ? "Проверка по ГК РФ не выполнена. " :
+                            "Использована выборка статей ГК РФ. Применимость норм и редакций требует проверки. ")
+                            + "Анализ ИИ не заменяет консультацию юриста.");
         } catch (IOException e) {
             throw new GigaChatException("GigaChat вернул ответ в неожиданном формате. Повторите запрос.", e);
         }

@@ -1,0 +1,60 @@
+services:
+  backend:
+    environment:
+      RAG_ENABLED: "true"
+      RAG_JDBC_URL: jdbc:postgresql://law-db:5432/law?connectTimeout=3&socketTimeout=30
+      RAG_OLLAMA_URL: http://law-ollama:11434
+    secrets:
+      - source: law_db_password
+        target: rag.password
+    depends_on:
+      law-db:
+        condition: service_healthy
+      law-ollama:
+        condition: service_started
+
+  law-db:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: law
+      POSTGRES_USER: lawyer
+      POSTGRES_PASSWORD_FILE: /run/secrets/law_db_password
+    secrets: [law_db_password]
+    volumes: [law_data:/var/lib/postgresql/data]
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lawyer -d law"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+
+  law-ollama:
+    image: ${OLLAMA_IMAGE:-ollama/ollama:latest}
+    restart: unless-stopped
+    volumes: [law_models:/root/.ollama]
+    networks: [internal]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+
+  law-model:
+    image: ${OLLAMA_IMAGE:-ollama/ollama:latest}
+    depends_on:
+      law-ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://law-ollama:11434
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ["ollama show bge-m3 >/dev/null 2>&1 || ollama pull bge-m3"]
+    networks: [internal]
+
+volumes:
+  law_data:
+  law_models:
+
+secrets:
+  law_db_password:
+    file: ./secrets/law_db_password.txt

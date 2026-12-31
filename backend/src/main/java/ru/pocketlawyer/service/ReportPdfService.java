@@ -5,8 +5,12 @@ import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDType0Font;
+import org.apache.pdfbox.pdmodel.interactive.action.PDActionURI;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDBorderStyleDictionary;
 import org.springframework.stereotype.Service;
 import ru.pocketlawyer.api.AnalysisResponse;
+import ru.pocketlawyer.rag.CivilCode;
 
 import java.awt.Color;
 import java.io.ByteArrayOutputStream;
@@ -19,6 +23,12 @@ import java.util.List;
 
 @Service
 public class ReportPdfService {
+    private final CivilCode code;
+
+    public ReportPdfService(CivilCode code) {
+        this.code = code;
+    }
+
     private static final float MARGIN = 48;
     private static final float BOTTOM_MARGIN = 54;
     private static final List<Path> FONT_PATHS = List.of(
@@ -56,6 +66,16 @@ public class ReportPdfService {
                     writer.paragraph("Пункт: " + value(finding.clause(), "не указан"), 10, Color.DARK_GRAY);
                     if (!blank(finding.quote())) writer.paragraph("Цитата: «" + finding.quote() + "»", 10, new Color(50, 50, 50));
                     writer.paragraph(value(finding.description(), "Описание не сформировано."), 11, Color.DARK_GRAY);
+                    if (finding.legalBasis() != null) {
+                        // Web PDF requests contain client data. Only render canonical local references.
+                        for (var requested : finding.legalBasis().stream().limit(3).toList()) {
+                            if (requested == null) continue;
+                            var source = code.find(requested.id());
+                            if (source == null || !source.equals(requested)) continue;
+                            writer.link(source.label() + " · LegalActs " + source.edition(), source.url());
+                            writer.paragraph(source.text(), 9, Color.DARK_GRAY);
+                        }
+                    }
                     writer.paragraph("Что сделать: " + value(finding.recommendation(), "Проверьте это условие."), 11, new Color(23, 68, 155));
                     if (!blank(finding.suggestedRevision())) {
                         writer.paragraph("Вариант редакции: " + finding.suggestedRevision(), 10, Color.DARK_GRAY);
@@ -108,6 +128,7 @@ public class ReportPdfService {
         private final PDDocument document;
         private final PDType0Font font;
         private PDPageContentStream stream;
+        private PDPage page;
         private float y;
 
         private PdfWriter(PDDocument document, PDType0Font font) throws IOException {
@@ -120,6 +141,20 @@ public class ReportPdfService {
         private void paragraph(String text, float size, Color color) throws IOException { write(text, size, color, size * 1.45f); }
         private void bullet(String text) throws IOException { write("• " + text, 11, Color.DARK_GRAY, 16); }
         private void spacer(float height) throws IOException { ensureSpace(height); y -= height; }
+
+        private void link(String label, String url) throws IOException {
+            ensureSpace(16);
+            var link = new PDAnnotationLink();
+            var action = new PDActionURI();
+            action.setURI(url);
+            link.setAction(action);
+            var border = new PDBorderStyleDictionary();
+            border.setWidth(0);
+            link.setBorderStyle(border);
+            link.setRectangle(new PDRectangle(MARGIN, y - 3, font.getStringWidth(label) / 100, 13));
+            page.getAnnotations().add(link);
+            paragraph(label, 10, new Color(22, 95, 84));
+        }
 
         private void write(String text, float size, Color color, float leading) throws IOException {
             for (String line : wrap(text, size)) {
@@ -157,7 +192,7 @@ public class ReportPdfService {
 
         private void nextPage() throws IOException {
             if (stream != null) stream.close();
-            PDPage page = new PDPage(PDRectangle.A4);
+            page = new PDPage(PDRectangle.A4);
             document.addPage(page);
             stream = new PDPageContentStream(document, page);
             y = page.getMediaBox().getHeight() - MARGIN;

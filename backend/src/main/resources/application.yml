@@ -10,6 +10,11 @@ server:
   error:
     include-message: always
 
+rag:
+  enabled: ${RAG_ENABLED:false}
+  jdbc-url: ${RAG_JDBC_URL:jdbc:postgresql://localhost:5432/law?connectTimeout=3&socketTimeout=30}
+  ollama-url: ${RAG_OLLAMA_URL:http://localhost:11434}
+
 gigachat:
   auth-key: ${GIGACHAT_AUTH_KEY:}
   scope: ${GIGACHAT_SCOPE:GIGACHAT_API_PERS}
