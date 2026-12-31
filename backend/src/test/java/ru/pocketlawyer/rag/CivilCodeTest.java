@@ -86,15 +86,19 @@ class CivilCodeTest {
         assertTrue(retrieve(CONTRACT).contains("gk-782-1"));
     }
 
-    @Test void enrichesAttachmentPromptAndReturnsCanonicalArticleInWebAndPdf() throws Exception {
+    @Test void enrichesReviewedPromptAndReturnsCanonicalArticleInWebAndPdf() throws Exception {
         var client = mock(GigaChatClient.class);
-        var service = new LegalAnalysisService(client, new AnalysisResponseParser(json), new DocumentValidator(),
-                new DocumentTextExtractor(), retriever, code, new ClassPathResource("prompts/contract-analysis-prompt.txt"));
+        var service = new LegalAnalysisService(client, new AnalysisResponseParser(json), retriever, code, new ClassPathResource("prompts/contract-analysis-prompt.txt"));
         var file = new MockMultipartFile("file","contract.txt","text/plain",CONTRACT.getBytes(StandardCharsets.UTF_8));
-        when(client.analyzeContract(eq(file),contains("[gk-782-1]"))).thenReturn("""
+        var masker = mock(LocalRedactor.class);
+        when(masker.redact(CONTRACT)).thenReturn(new LocalRedactor.Result(CONTRACT, java.util.Map.of()));
+        var reviews = new DocumentReviews(new DocumentValidator(), new DocumentTextExtractor(), masker);
+        var draft = reviews.prepare(file, null);
+        var approved = reviews.confirm(new DocumentReviews.Confirmation(draft.id(),true,List.of()), null);
+        when(client.analyzeContract(eq(approved),contains("[gk-782-1]"))).thenReturn("""
             {"weaknesses":[{"quote":"%s","lawIds":["gk-782-1","gk-9999-1"],"legalBasis":[{"url":"https://invalid.example"}]}]}
             """.formatted(QUOTE));
-        var answer = service.analyze(file);
+        var answer = service.analyze(approved);
         assertEquals(List.of(code.find("gk-782-1")), answer.findings().get(0).legalBasis());
         var restored = json.readValue(json.writeValueAsBytes(answer),answer.getClass());
         var pdf = new ReportPdfService(code).create(restored);

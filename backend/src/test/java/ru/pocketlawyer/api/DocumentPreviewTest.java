@@ -1,46 +1,84 @@
 package ru.pocketlawyer.api;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
-import ru.pocketlawyer.service.DocumentTextExtractor;
-import ru.pocketlawyer.service.GigaChatException;
-import ru.pocketlawyer.service.LegalAnalysisService;
-import ru.pocketlawyer.service.ReportPdfService;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import ru.pocketlawyer.service.*;
 
 import java.io.ByteArrayOutputStream;
-import java.util.List;
+import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class DocumentPreviewTest {
-    @Test
-    void namesProviderWithoutExposingTechnicalDetails() {
-        var controller = new DocumentController(mock(LegalAnalysisService.class),
-                mock(ReportPdfService.class), new DocumentTextExtractor());
-        var error = controller.handle(new GigaChatException("GigaChat: upstream error"));
+    private final LegalAnalysisService service = mock(LegalAnalysisService.class);
+    private final LocalRedactor redactor = mock(LocalRedactor.class);
+    private final DocumentReviews reviews = new DocumentReviews(new DocumentValidator(), new DocumentTextExtractor(), redactor);
+    private final DocumentController controller = new DocumentController(service,mock(ReportPdfService.class),reviews);
+
+    @Test void namesProviderWithoutExposingTechnicalDetails() {
+        var error = controller.handle(new GigaChatException("sensitive details"));
         assertTrue(error.message().contains("GigaChat"));
-        assertFalse(error.message().contains("upstream error"));
+        assertFalse(error.message().contains("sensitive"));
     }
 
-    @Test
-    void includesExtractedTextOnlyOnRequestAndKeepsReportFields() throws Exception {
+    @Test void cannotPostOriginalToAnalysisEndpoint() throws Exception {
+        var mvc = MockMvcBuilders.standaloneSetup(controller).build();
+        mvc.perform(multipart("/api/documents/analyze").file("file",new byte[]{1}))
+                .andExpect(status().isUnsupportedMediaType());
+        verifyNoInteractions(service,redactor);
+    }
+
+    @Test void confirmationReplaysSequentialOffsetsAndReturnsOnlyReviewedCopy() throws Exception {
+        var mvc = MockMvcBuilders.standaloneSetup(controller).build();
+        var text = "😀 Код А.1\nА.1 А01 [ФИО_1]";
+        when(redactor.redact(anyString())).thenReturn(new LocalRedactor.Result(text, Map.of("ФИО",1)));
+        var draft = controller.prepare(new MockMultipartFile("file","Иванов.txt",null,
+                "Код Иванов".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        var expected = "😀 Код [СКРЫТО]\n[СКРЫТО] [СКРЫТО] [ФИО_1]";
+        var second = expected.lastIndexOf("[СКРЫТО]");
+        when(service.analyze(any())).thenReturn(
+                new AnalysisResponse("Договор.txt", 100, "Итог", List.of(), "LOW", List.of(), "Оговорка"));
+        String confirmation = """
+                {"id":"%s","confirmed":true,"masks":[{"start":7,"end":10,"all":true},
+                {"start":%d,"end":%d,"all":false}]}
+                """.formatted(draft.id(),second,second+3);
+        mvc.perform(post("/api/documents/analyze").contentType("application/json").content(confirmation))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.previewText").value(expected))
+                .andExpect(jsonPath("$.fileName").value("Договор.txt"))
+                .andExpect(jsonPath("$.summary").value("Итог"));
+        verify(service).analyze(argThat(doc -> doc.text().equals(expected)));
+    }
+
+    @Test void docxIsNeverForwardedAndOnlyApprovedTextBecomesPreview() throws Exception {
         var buffer = new ByteArrayOutputStream();
         try (var doc = new XWPFDocument()) {
-            doc.createParagraph().createRun().setText("Срок аренды");
+            doc.createParagraph().createRun().setText("Иванов заключил договор. Код Луна, Луна.");
             doc.write(buffer);
         }
-        var file = new MockMultipartFile("file", "test.docx", null, buffer.toByteArray());
-        var service = mock(LegalAnalysisService.class);
-        var response = new AnalysisResponse("test.docx", file.getSize(), "Итог", List.of(), "LOW", List.of(), "");
-        when(service.analyze(file)).thenReturn(response);
-        var controller = new DocumentController(service, mock(ReportPdfService.class), new DocumentTextExtractor());
-        var mapper = new ObjectMapper();
-        assertEquals(mapper.valueToTree(response), mapper.valueToTree(controller.analyze(file, false)));
-        var json = mapper.valueToTree(controller.analyze(file, true));
-        assertEquals("Срок аренды", json.path("previewText").asText());
-        assertEquals("Итог", json.path("summary").asText());
+        var file = new MockMultipartFile("file","Иванов.docx",null,buffer.toByteArray());
+        var text = "[ФИО_1] заключил договор. Код Луна, Луна.";
+        when(redactor.redact("Иванов заключил договор. Код Луна, Луна."))
+                .thenReturn(new LocalRedactor.Result(text, Map.of("ФИО",1)));
+        var draft = controller.prepare(file);
+        assertEquals(text,draft.text());
+        var mask = new DocumentReviews.Mask(text.indexOf("Луна"),text.indexOf("Луна")+4,true);
+        var unchecked = new DocumentReviews.Confirmation(draft.id(),false,List.of(mask));
+        assertThrows(DocumentValidationException.class, () -> controller.analyze(unchecked));
+        verifyNoInteractions(service);
+        var approved = new DocumentReviews.Confirmation(draft.id(),true,List.of(mask));
+        var result = controller.analyze(approved);
+        assertEquals("[ФИО_1] заключил договор. Код [СКРЫТО], [СКРЫТО].", result.previewText());
+        assertThrows(DocumentValidationException.class, () -> controller.analyze(approved));
+        verify(service).analyze(argThat(doc -> doc.text().equals(result.previewText())));
     }
 }

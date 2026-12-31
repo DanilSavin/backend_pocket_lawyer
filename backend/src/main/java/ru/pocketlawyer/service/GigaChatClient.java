@@ -1,11 +1,10 @@
 package ru.pocketlawyer.service;
 
+import org.springframework.stereotype.Component;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import ru.pocketlawyer.config.GigaChatProperties;
-import org.springframework.http.MediaType;
-import org.springframework.stereotype.Component;
-import org.springframework.web.multipart.MultipartFile;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -35,17 +34,11 @@ public class GigaChatClient {
         this.properties = properties;
     }
 
-    public String analyzeContract(MultipartFile file, String prompt) {
+    public String analyzeContract(DocumentReviews.Approved approved, String prompt) {
         long startedAt = System.nanoTime();
-        String token = token();
-        String uploadedFileId = upload(file, token);
-        try {
-            String answer = completion(uploadedFileId, prompt, token);
-            log.info("GigaChat завершил анализ документа name={} за {} ms", file.getOriginalFilename(), elapsedMs(startedAt));
-            return answer;
-        } finally {
-            deleteFileQuietly(uploadedFileId, token);
-        }
+        String answer = completion(approved.text(), prompt, token());
+        log.info("Анализ завершён за {} ms", elapsedMs(startedAt));
+        return answer;
     }
 
     private String token() {
@@ -74,39 +67,12 @@ public class GigaChatClient {
         }
     }
 
-    private String upload(MultipartFile file, String token) {
-        try {
-            String boundary = "----PocketLawyer" + UUID.randomUUID();
-            String contentType = file.getContentType() == null ? MediaType.APPLICATION_OCTET_STREAM_VALUE : file.getContentType();
-            String filename = safeFileName(file.getOriginalFilename());
-            byte[] prefix = ("--" + boundary + "\r\n" +
-                    "Content-Disposition: form-data; name=\"file\"; filename=\"" + filename + "\"\r\n" +
-                    "Content-Type: " + contentType + "\r\n\r\n").getBytes(StandardCharsets.UTF_8);
-            byte[] purpose = ("\r\n--" + boundary + "\r\n" +
-                    "Content-Disposition: form-data; name=\"purpose\"\r\n\r\n" +
-                    "general\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8);
-            HttpRequest request = HttpRequest.newBuilder(API_URI.resolve("files"))
-                    .timeout(Duration.ofMinutes(2))
-                    .header("Authorization", "Bearer " + token)
-                    .header("Accept", "application/json")
-                    .header("Content-Type", "multipart/form-data; boundary=" + boundary)
-                    .POST(HttpRequest.BodyPublishers.ofByteArrays(List.of(prefix, file.getBytes(), purpose)))
-                    .build();
-            log.debug("Отправляю документ в приватное хранилище GigaChat: name={}, sizeBytes={}", filename, file.getSize());
-            String id = sendJson(request, "загрузить документ в GigaChat").path("id").asText();
-            if (id.isBlank()) throw new GigaChatException("GigaChat не вернул идентификатор загруженного файла.");
-            log.debug("Документ загружен в GigaChat; получен внутренний идентификатор файла.");
-            return id;
-        } catch (IOException e) {
-            throw new GigaChatException("Не удалось прочитать загруженный файл.", e);
-        }
-    }
-
-    private String completion(String fileId, String prompt, String token) {
+    private String completion(String text, String prompt, String token) {
         try {
             String payload = json.writeValueAsString(java.util.Map.of(
-                    "model", properties.model(), "temperature", 0.1, "function_call", "auto",
-                    "messages", List.of(java.util.Map.of("role", "user", "content", prompt, "attachments", List.of(fileId)))));
+                    "model", properties.model(), "temperature", 0.1,
+                    "messages", List.of(java.util.Map.of("role", "system", "content", prompt),
+                            java.util.Map.of("role", "user", "content", text))));
             HttpRequest request = HttpRequest.newBuilder(API_URI.resolve("chat/completions"))
                     .timeout(Duration.ofMinutes(2))
                     .header("Authorization", "Bearer " + token)
@@ -125,45 +91,19 @@ public class GigaChatClient {
         try {
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (response.statusCode() / 100 != 2) {
-                String details = errorDetails(response.body());
-                log.warn("GigaChat вернул HTTP {} при действии {}: {}", response.statusCode(), action, details);
-                throw new GigaChatException("Не удалось " + action + ": GigaChat вернул HTTP " + response.statusCode() + ". " + details);
+                log.warn("Ошибка GigaChat HTTP {} при действии {}", response.statusCode(), action);
+                throw new GigaChatException("Не удалось " + action + ". HTTP " + response.statusCode());
             }
             return json.readTree(response.body());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new GigaChatException("Запрос к GigaChat был прерван.", e);
         } catch (IOException e) {
-            log.warn("Ошибка соединения с GigaChat при действии {}: {}: {}", action,
-                    e.getClass().getSimpleName(), e.getMessage());
-            throw new GigaChatException("Ошибка соединения с GigaChat при попытке " + action +
-                    ". Техническая причина: " + e.getMessage(), e);
+            log.warn("Ошибка соединения при действии {}: {}", action, e.getClass().getSimpleName());
+            throw new GigaChatException("Не удалось " + action + ".");
         }
     }
 
-    private void deleteFileQuietly(String fileId, String token) {
-        try {
-            HttpRequest request = HttpRequest.newBuilder(API_URI.resolve("files/" + fileId + "/delete"))
-                    .timeout(Duration.ofSeconds(30)).header("Authorization", "Bearer " + token)
-                    .POST(HttpRequest.BodyPublishers.noBody()).build();
-            http.send(request, HttpResponse.BodyHandlers.discarding());
-            log.debug("Временный файл удалён из хранилища GigaChat.");
-        } catch (Exception e) {
-            log.warn("Не удалось удалить временный файл из GigaChat: {}", e.getClass().getSimpleName());
-        }
-    }
-
-    private String safeFileName(String name) { return (name == null ? "contract" : name).replaceAll("[\\r\\n\\\"]", "_"); }
     private long elapsedMs(long startedAt) { return Duration.ofNanos(System.nanoTime() - startedAt).toMillis(); }
-    private String errorDetails(String body) {
-        try {
-            JsonNode response = json.readTree(body);
-            String message = response.path("error_description").asText();
-            if (message.isBlank()) message = response.path("message").asText();
-            if (message.isBlank()) message = response.path("error").asText();
-            if (!message.isBlank()) return "Причина: " + message.substring(0, Math.min(message.length(), 300));
-        } catch (Exception ignored) { }
-        return "GigaChat не передал описание ошибки.";
-    }
     private record AccessToken(String value, long refreshAt) { boolean valid() { return System.currentTimeMillis() < refreshAt; } }
 }

@@ -26,14 +26,14 @@ export default function App() {
     function followExample() {
       const next = exampleAtLocation()
       if (!next && !sample) return
-      if (analysis.loading || analysis.result) return
+      if (analysis.loading || analysis.result || analysis.draft) return
       setDialog(null)
       setSample(next)
       if (next) window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', followExample)
     return () => window.removeEventListener('hashchange', followExample)
-  }, [sample, analysis.loading, analysis.result])
+  }, [sample, analysis.loading, analysis.result, analysis.draft])
 
   function chooseExample() {
     setDialog({ kind: 'examples' })

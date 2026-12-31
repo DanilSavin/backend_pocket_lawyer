@@ -12,7 +12,10 @@ spring:
 
 server:
   error:
-    include-message: always
+    include-message: never
+
+privacy:
+  url: ${PRIVACY_URL:http://127.0.0.1:8000}
 
 rag:
   updates:

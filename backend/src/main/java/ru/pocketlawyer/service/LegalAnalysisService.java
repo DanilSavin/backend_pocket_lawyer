@@ -3,7 +3,6 @@ package ru.pocketlawyer.service;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
 import ru.pocketlawyer.api.AnalysisResponse;
 import ru.pocketlawyer.rag.LawLibrary;
 import ru.pocketlawyer.rag.LawRetriever;
@@ -16,21 +15,17 @@ import java.nio.charset.StandardCharsets;
 public class LegalAnalysisService {
     private final GigaChatClient gigaChat;
     private final AnalysisResponseParser parser;
-    private final DocumentValidator validator;
     private final String prompt;
-    private final DocumentTextExtractor extractor;
     private final LawRetriever retriever;
     private final LawLibrary code;
 
-    public LegalAnalysisService(GigaChatClient gigaChat, AnalysisResponseParser parser, DocumentValidator validator,
-                                DocumentTextExtractor extractor, LawRetriever retriever, LawLibrary code,
+    public LegalAnalysisService(GigaChatClient gigaChat, AnalysisResponseParser parser,
+                                LawRetriever retriever, LawLibrary code,
                                 @Value("classpath:prompts/contract-analysis-prompt.txt") Resource promptResource) {
-        this.extractor = extractor;
         this.retriever = retriever;
         this.code = code;
         this.gigaChat = gigaChat;
         this.parser = parser;
-        this.validator = validator;
         try (var stream = promptResource.getInputStream()) {
             this.prompt = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
@@ -38,15 +33,14 @@ public class LegalAnalysisService {
         }
     }
 
-    public AnalysisResponse analyze(MultipartFile file) {
-        validator.validate(file.getOriginalFilename(), file.getSize());
+    public AnalysisResponse analyze(DocumentReviews.Approved approved) {
+        String text = approved.text();
         LegalContext context = LegalContext.EMPTY;
         try {
-            String text = extractor.extract(file);
             context = LegalContext.search(text, retriever, code);
-        } catch (IOException | RuntimeException e) {
+        } catch (RuntimeException e) {
             LoggerFactory.getLogger(getClass()).warn("Поиск по законодательству пропущен: {}", e.getClass().getSimpleName());
         }
-        return parser.parse(file, gigaChat.analyzeContract(file, context.augment(prompt)), context);
+        return parser.parse(text, gigaChat.analyzeContract(approved, context.augment(prompt)), context);
     }
 }

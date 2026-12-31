@@ -13,11 +13,32 @@ services:
       GIGACHAT_SCOPE: GIGACHAT_API_PERS
       GIGACHAT_MODEL: GigaChat-3-Ultra
       SERVER_FORWARD_HEADERS_STRATEGY: framework
+      PRIVACY_URL: http://privacy:8000
+    depends_on:
+      privacy:
+        condition: service_healthy
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=192m
     volumes:
       - backend_logs:/app/logs
       - law_updates:/app/law-updates
     networks:
       - internal
+      - redaction
+
+  privacy:
+    build: ./privacy
+    restart: unless-stopped
+    networks: [redaction]
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=5)"]
+      interval: 20s
+      start_period: 30s
+      timeout: 8s
+      retries: 5
 
   frontend:
     build:
@@ -26,6 +47,8 @@ services:
     restart: unless-stopped
     depends_on:
       - backend
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=128m
     ports:
       - "80:80"
     networks:
@@ -40,5 +63,7 @@ volumes:
   law_updates:
 
 networks:
+  redaction:
+    internal: true
   internal:
     driver: bridge

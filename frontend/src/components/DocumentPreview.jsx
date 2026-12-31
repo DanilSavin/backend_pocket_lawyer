@@ -30,7 +30,7 @@ export default function DocumentPreview({file,previewText,findings,selected,view
     <div className="panel-heading">
       <h2>{pdf || /\.docx$/i.test(file.name)?'Текст договора':'Документ'}</h2>
       {url && (pdf ? <a href={url} target="_blank" rel="noreferrer">Открыть PDF</a> :
-        <a href={url} download={file.name}>Скачать оригинал</a>)}
+        <a href={url} download={file.name}>Скачать копию</a>)}
     </div>
     {selected!==null && <button className="text-button" onClick={onBack}>К замечанию</button>}
     {reading ? <p>Открываем текст…</p> : <>

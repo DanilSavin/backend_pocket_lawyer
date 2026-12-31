@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
 import ru.pocketlawyer.api.AnalysisResponse;
 import ru.pocketlawyer.rag.LegalContext;
-import org.springframework.web.multipart.MultipartFile;
+import java.nio.charset.StandardCharsets;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.io.IOException;
@@ -17,11 +17,11 @@ public class AnalysisResponseParser {
     private static final Logger log = LoggerFactory.getLogger(AnalysisResponseParser.class);
     private final ObjectMapper json;
     public AnalysisResponseParser(ObjectMapper json) { this.json = json; }
-    public AnalysisResponse parse(MultipartFile file, String modelAnswer) {
-        return parse(file, modelAnswer, LegalContext.EMPTY);
+    public AnalysisResponse parse(String text, String modelAnswer) {
+        return parse(text, modelAnswer, LegalContext.EMPTY);
     }
 
-    public AnalysisResponse parse(MultipartFile file, String modelAnswer, LegalContext context) {
+    public AnalysisResponse parse(String text, String modelAnswer, LegalContext context) {
         try {
             JsonNode answer = json.readTree(extractJson(modelAnswer));
             List<String> strengths = new ArrayList<>();
@@ -40,7 +40,7 @@ public class AnalysisResponseParser {
             String overallRiskLevel = overallRiskLevel(answer.path("riskLevel").asText());
             log.info("Структурированный ответ GigaChat обработан: strengths={}, weaknesses={}, riskLevel={}",
                     strengths.size(), findings.size(), overallRiskLevel);
-            return new AnalysisResponse(file.getOriginalFilename(), file.getSize(),
+            return new AnalysisResponse("Договор.txt", text.getBytes(StandardCharsets.UTF_8).length,
                     answer.path("summary").asText("Не удалось составить резюме договора."), strengths, overallRiskLevel, findings,
                     (context.sources().isEmpty() ? "Нормы для сверки не подобраны. " :
                             "Подобраны нормы для сверки. Применимость норм и редакций требует проверки. ")

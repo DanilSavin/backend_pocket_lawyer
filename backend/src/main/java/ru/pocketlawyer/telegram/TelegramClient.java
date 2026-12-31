@@ -67,12 +67,20 @@ public class TelegramClient {
     }
 
     public void document(long chatId, byte[] pdf) {
+        sendDocument(chatId, pdf, "legal-analysis.pdf", "application/pdf");
+    }
+
+    public void preview(long chatId, byte[] text) {
+        sendDocument(chatId, text, "review.txt", "text/plain; charset=utf-8");
+    }
+
+    private void sendDocument(long chatId, byte[] content, String name, String contentType) {
         String boundary = "PocketLawyer" + UUID.randomUUID();
         String prefix = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"chat_id\"\r\n\r\n" + chatId
-                + "\r\n--" + boundary + "\r\nContent-Disposition: form-data; name=\"document\"; filename=\"legal-analysis.pdf\""
-                + "\r\nContent-Type: application/pdf\r\n\r\n";
+                + "\r\n--" + boundary + "\r\nContent-Disposition: form-data; name=\"document\"; filename=\"" + name + "\""
+                + "\r\nContent-Type: " + contentType + "\r\n\r\n";
         send("sendDocument", "multipart/form-data; boundary=" + boundary,
-                HttpRequest.BodyPublishers.ofByteArrays(List.of(prefix.getBytes(StandardCharsets.UTF_8), pdf,
+                HttpRequest.BodyPublishers.ofByteArrays(List.of(prefix.getBytes(StandardCharsets.UTF_8), content,
                         ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8))));
     }
 

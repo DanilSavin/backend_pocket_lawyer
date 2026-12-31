@@ -1,7 +1,7 @@
 package ru.pocketlawyer.api;
 
 import ru.pocketlawyer.service.LegalAnalysisService;
-import ru.pocketlawyer.service.DocumentTextExtractor;
+import ru.pocketlawyer.service.DocumentReviews;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import ru.pocketlawyer.service.GigaChatException;
 import ru.pocketlawyer.service.ReportPdfService;
@@ -12,7 +12,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
+import java.util.UUID;
 import ru.pocketlawyer.service.DocumentValidationException;
 
 @RestController
@@ -22,34 +22,40 @@ public class DocumentController {
     private final LegalAnalysisService analysisService;
     private final ReportPdfService reportPdfService;
 
-    private final DocumentTextExtractor extractor;
+    private final DocumentReviews reviews;
 
     public DocumentController(LegalAnalysisService analysisService, ReportPdfService reportPdfService,
-                              DocumentTextExtractor extractor) {
-        this.extractor = extractor;
+                              DocumentReviews reviews) {
+        this.reviews = reviews;
         this.analysisService = analysisService;
         this.reportPdfService = reportPdfService;
     }
 
-    @PostMapping(value = "/analyze", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public WebAnalysis analyze(@RequestParam("file") MultipartFile file,
-                               @RequestParam(value = "preview", defaultValue = "false") boolean preview) {
-        if (file.isEmpty()) throw new ApiException("Выберите непустой файл.");
-        var result = analysisService.analyze(file);
-        String text = null;
-        if (preview && !result.fileName().toLowerCase(java.util.Locale.ROOT).endsWith(".txt")) {
-            try {
-                text = extractor.extract(file);
-            } catch (IOException | RuntimeException e) {
-                log.warn("Предпросмотр недоступен, возвращаем разбор без текста");
-            }
-        }
-        return new WebAnalysis(result, text);
+    @ModelAttribute
+    public void noStore(jakarta.servlet.http.HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store");
     }
 
-    public record WebAnalysis(@JsonUnwrapped AnalysisResponse analysis,
-            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-            String previewText) {}
+    @PostMapping(value = "/prepare", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public DocumentReviews.Draft prepare(@RequestParam("file") MultipartFile file) {
+        return reviews.prepare(file, null);
+    }
+
+    public record Discard(UUID id) {}
+
+    @PostMapping(value = "/discard", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void discard(@RequestBody Discard discard) {
+        reviews.discard(discard.id());
+    }
+
+    @PostMapping(value = "/analyze", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public WebAnalysis analyze(@RequestBody DocumentReviews.Confirmation request) {
+        var approved = reviews.confirm(request, null);
+        return new WebAnalysis(analysisService.analyze(approved), approved.text());
+    }
+
+    public record WebAnalysis(@JsonUnwrapped AnalysisResponse analysis, String previewText) {}
 
     @PostMapping(value = "/report", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_PDF_VALUE)
     public org.springframework.http.ResponseEntity<byte[]> report(@RequestBody AnalysisResponse analysis) {
@@ -67,9 +73,13 @@ public class DocumentController {
     @ResponseStatus(HttpStatus.BAD_GATEWAY)
     @ExceptionHandler(GigaChatException.class)
     public ErrorResponse handle(GigaChatException e) {
-        log.warn("Ошибка интеграции GigaChat: {}", e.getMessage());
+        log.warn("Ошибка интеграции GigaChat");
         return new ErrorResponse(GigaChatException.USER_MESSAGE);
     }
+
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorResponse invalidJson() { return new ErrorResponse("Проверьте параметры запроса."); }
 
     public record ErrorResponse(String message) {}
     @ResponseStatus(HttpStatus.BAD_REQUEST)

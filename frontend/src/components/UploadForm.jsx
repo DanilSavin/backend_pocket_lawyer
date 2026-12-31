@@ -1,14 +1,16 @@
+import PrivacyReview from './PrivacyReview'
 import { useState } from 'react'
 import { demo, sampleFile } from '../example'
 
-export default function UploadForm({file,loading,phase,error,select,clear,submit,contract}) {
+export default function UploadForm({file,loading,phase,error,select,clear,submit,contract,draft,confirm}) {
   const [dragging,setDragging]=useState(false)
+  if (draft) return <PrivacyReview draft={draft} onConfirm={confirm} onCancel={clear}/>
   if (loading) return <section className="upload processing" role="status" onDragOver={e=>e.preventDefault()} onDrop={e=>e.preventDefault()}>
     <div className="scan" aria-hidden="true"><i/><i/><i/><i/></div>
-    <h2>{phase==='reading'?'Открываем разбор':demo?'Демонстрация проверки':'Проверяем договор'}</h2>
-    <p>{file.name}</p>
+    <h2>{phase==='preparing'?'Скрываем данные':phase==='reading'?'Открываем разбор':demo?'Демонстрация проверки':'Проверяем договор'}</h2>
+    <p>{file?.name || 'Проверенная копия договора'}</p>
     <progress aria-label="Подготовка разбора"/>
-    <small>{demo?'Учебный пример без отправки данных':phase==='reading'?'Получаем ответ сервера':'Ожидаем ответ сервера. Проверка может занять несколько минут.'}</small>
+    <small>{demo?'Учебный пример без отправки данных':phase==='preparing'?'Готовим текст для просмотра. В ИИ ничего не отправлено.':phase==='reading'?'Получаем ответ сервера':'Ожидаем ответ сервера. Проверка может занять несколько минут.'}</small>
   </section>
   return <form className={'upload '+(dragging?'drag':'')} onSubmit={event => submit(event, contract)}
     onDragOver={e=>{e.preventDefault(); if(!demo&&!loading)setDragging(true)}}
@@ -29,13 +31,13 @@ export default function UploadForm({file,loading,phase,error,select,clear,submit
       demo?'Попробуйте проверку на вымышленном договоре.':'Перетащите сюда PDF, DOCX или TXT до 40 МБ'}</p>
     {error && <p className="error" role="alert">{error}</p>}
     {file ? <>
-      <button key="submit" type="submit">{demo?'Открыть учебный разбор':'Отправить на проверку'}</button>
+      <button key="submit" type="submit">{demo?'Открыть учебный разбор':'Скрыть данные и проверить текст'}</button>
       <button className="link" type="button" onClick={clear}>Убрать файл</button>
     </> : demo ? <button type="button" onClick={()=>select(sampleFile(contract))}>Выбрать учебный файл</button> :
       <label className="choose">Выбрать файл<input type="file" accept=".pdf,.docx,.txt" onChange={e=>{select(e.target.files[0]);e.target.value=''}}/></label>}
     <div className="notice">
       <svg width="20" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v4"/></svg>
-      {demo?'Ваши файлы не нужны. В демоверсии ничего не отправляется.':'Только после подтверждения мы передадим весь файл внешнему сервису для анализа.'}
+      {demo?'Ваши файлы не нужны. В демоверсии ничего не отправляется.':'Сервер получит файл и скроет найденные данные. Вы сможете проверить текст перед отправкой в ИИ. Скан без текстового слоя не подойдёт.'}
     </div>
   </form>
 }

@@ -1,14 +1,27 @@
-export async function analyzeDocument(file, onResponse) {
-  if (import.meta.env.MODE === 'demo') throw new Error('В демоверсии загрузка отключена.')
+export function prepareDocument(file) {
   const body = new FormData()
-  body.append('file', file)
-  body.append('preview', 'true')
-  const response = await fetch('/api/documents/analyze', {
-    method: 'POST',
-    body,
-  })
+  body.append('file', file, 'contract.' + file.name.split('.').at(-1).toLowerCase())
+  return request('prepare', { body })
+}
+
+function json(data) {
+  return { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }
+}
+
+export function analyzeDocument(id, masks) {
+  return request('analyze', json({ id, masks, confirmed: true }))
+}
+
+export function discardDocument(id) {
+  // The server expires abandoned drafts even when the browser is offline.
+  return request('discard', { ...json({ id }), keepalive: true }).catch(() => {})
+}
+
+async function request(action, options) {
+  if (import.meta.env.MODE === 'demo') throw new Error('В демоверсии загрузка отключена.')
+  const response = await fetch('/api/documents/' + action, { method: 'POST', ...options })
+  if (response.status === 204) return
   let payload
-  if (response.ok) onResponse?.()
   try {
     payload = await response.json()
   } catch {
