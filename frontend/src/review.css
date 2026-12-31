@@ -73,6 +73,12 @@ button[aria-selected=true],button[aria-pressed=true],.finding-action[aria-expand
 .finding blockquote,.selected-excerpt blockquote{border-left:3px solid #87b7a4;padding:10px 16px;margin:12px 0 20px;background:#f5f7f4;font:1.08rem/1.55 Georgia,serif}
 .selected blockquote{background:#fff3d9}
 .disclaimer{padding:24px 0;font-size:.9rem}
+.legal-basis{padding:14px 16px;margin:16px 0;background:var(--mint);border-radius:12px}
+.legal-basis h4{margin-bottom:6px}
+.legal-basis details + details{border-top:1px solid #c9ded1}
+.legal-basis summary{color:var(--green);font-weight:700;font-size:.94rem;padding:9px 0}
+.legal-basis p{white-space:pre-line;font-size:.94rem;color:inherit}
+.legal-basis small,.legal-basis a{display:block;font-size:.82rem;margin:9px 0}
 @media(max-width:900px){
   .review-workspace{grid-template-columns:1fr;gap:28px}
   .document-panel{position:static;max-height:none;overflow:visible;padding-bottom:32px}
