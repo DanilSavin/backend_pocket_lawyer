@@ -1,7 +1,7 @@
 package ru.pocketlawyer.api;
 
 import java.util.List;
-import ru.pocketlawyer.rag.CivilCode;
+import ru.pocketlawyer.rag.LawLibrary;
 
 public record AnalysisResponse(
         String fileName,
@@ -21,6 +21,6 @@ public record AnalysisResponse(
             String quote,
             String explanation,
             String suggestedRevision,
-            List<CivilCode.Source> legalBasis
+            List<LawLibrary.Source> legalBasis
     ) {}
 }

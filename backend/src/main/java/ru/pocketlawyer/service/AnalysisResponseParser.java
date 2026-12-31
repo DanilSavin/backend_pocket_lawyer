@@ -42,8 +42,8 @@ public class AnalysisResponseParser {
                     strengths.size(), findings.size(), overallRiskLevel);
             return new AnalysisResponse(file.getOriginalFilename(), file.getSize(),
                     answer.path("summary").asText("Не удалось составить резюме договора."), strengths, overallRiskLevel, findings,
-                    (context.sources().isEmpty() ? "Проверка по ГК РФ не выполнена. " :
-                            "Использована выборка статей ГК РФ. Применимость норм и редакций требует проверки. ")
+                    (context.sources().isEmpty() ? "Нормы для сверки не подобраны. " :
+                            "Подобраны нормы для сверки. Применимость норм и редакций требует проверки. ")
                             + "Анализ ИИ не заменяет консультацию юриста.");
         } catch (IOException e) {
             throw new GigaChatException("GigaChat вернул ответ в неожиданном формате. Повторите запрос.", e);

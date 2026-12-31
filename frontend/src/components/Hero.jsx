@@ -1,4 +1,5 @@
-import { example } from '../example'
+import { LawSummary, BookIcon } from './LawInfo'
+import { services } from '../example'
 
 export function DocumentIcon() {
   return <span className="document-icon" aria-hidden="true">
@@ -8,8 +9,8 @@ export function DocumentIcon() {
   </span>
 }
 
-function ReportPreview() {
-  const risk = example.findings[0]
+function ReportPreview({ onArticle }) {
+  const risk = services.findings[0]
   return <article className="preview" aria-label="Пример разбора">
     <div className="preview-heading">
       <DocumentIcon />
@@ -26,7 +27,15 @@ function ReportPreview() {
         <strong>Цитата из примера договора</strong>
         «{risk.quote}».
       </blockquote>
-      <p>Что это значит: {risk.description[0].toLowerCase() + risk.description.slice(1)}</p>
+      <p>{risk.description}</p>
+      <div className="preview-laws" role="group" aria-label="Статьи для сверки">
+        <BookIcon />
+        {risk.legalBasis.map(source => (
+          <button key={source.id} className="link" aria-haspopup="dialog" onClick={() => onArticle(source)}>
+            {source.citation}
+          </button>
+        ))}
+      </div>
       <div className="suggestion">
         <strong><span aria-hidden="true">✓</span> Что предложить изменить</strong>
         {risk.recommendation}
@@ -37,29 +46,30 @@ function ReportPreview() {
 }
 
 const benefits = [
-  ['Риски по пунктам', 'Где можно потерять время и деньги'],
-  ['Проверяемые цитаты', 'Выводы с исходным текстом'],
-  ['Что обсудить до подписи', 'Конкретные шаги и правки'],
+  ['Риски по пунктам', 'Где можно потерять деньги и время'],
+  ['Ссылки на закон', 'Текст статьи рядом с выводом'],
+  ['Варианты правок', 'Формулировки для переговоров'],
 ]
 
-export default function Hero({ onExample, onCheck }) {
+export default function Hero({ onExample, onCheck, laws, onLaws, onArticle }) {
   return <section className="hero">
     <div className="container">
       <div className="intro">
         <div className="pitch">
-          <div className="eyebrow">Договоры под контролем</div>
+          <div className="eyebrow">С опорой на законы РФ</div>
           <h1>Проверьте договор <em>до подписания.</em></h1>
-          <p>Узнайте, какие условия могут быть невыгодны именно вам, чем они грозят и что стоит обсудить со второй стороной.</p>
+          <p>Покажем спорные пункты договора, объясним риски и предложим правки. Подходящие статьи закона можно открыть прямо в отчёте.</p>
+          <LawSummary laws={laws} onOpen={onLaws} />
           <div className="hero-actions">
             <button onClick={onCheck}>Проверить свой договор <span aria-hidden="true">→</span></button>
-            <button className="outline" onClick={onExample}>Посмотреть пример отчёта</button>
+            <button className="outline" onClick={onExample} aria-haspopup="dialog">Посмотреть примеры отчётов</button>
           </div>
           <div className="sample-note">
             <span aria-hidden="true">✓</span> Пример <span className="wide-only">можно открыть </span>без загрузки договора
           </div>
           <small>PDF, DOCX, TXT · до 40 МБ</small>
         </div>
-        <ReportPreview />
+        <ReportPreview onArticle={onArticle} />
       </div>
       <div className="benefits">
         {benefits.map(([title, text], index) => <div key={title}>

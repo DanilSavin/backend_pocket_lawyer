@@ -1,6 +1,10 @@
 spring:
   config:
     import: optional:file:./.env[.properties],optional:file:./backend/.env[.properties],optional:configtree:/run/secrets/
+  task:
+    scheduling:
+      pool:
+        size: 2
   servlet:
     multipart:
       max-file-size: 40MB
@@ -11,6 +15,9 @@ server:
     include-message: always
 
 rag:
+  updates:
+    enabled: ${RAG_UPDATES_ENABLED:true}
+    directory: ${RAG_UPDATES_DIRECTORY:./law-updates}
   enabled: ${RAG_ENABLED:false}
   jdbc-url: ${RAG_JDBC_URL:jdbc:postgresql://localhost:5432/law?connectTimeout=3&socketTimeout=30}
   ollama-url: ${RAG_OLLAMA_URL:http://localhost:11434}

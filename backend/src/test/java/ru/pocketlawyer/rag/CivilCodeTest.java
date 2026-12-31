@@ -19,14 +19,14 @@ import static org.mockito.Mockito.*;
 
 class CivilCodeTest {
     private final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
-    private CivilCode code;
-    private CivilCodeRetriever retriever;
+    private LawLibrary code;
+    private LawRetriever retriever;
     private static final String QUOTE = "Заказчик вправе отказаться от договора без оплаты оказанных услуг.";
     private static final String CONTRACT = "Договор оказания услуг\n4.2. " + QUOTE;
 
     @BeforeEach void setUp() throws Exception {
-        code = new CivilCode(json);
-        retriever = new CivilCodeRetriever(code, Optional.empty());
+        code = new LawLibrary(json);
+        retriever = new LawRetriever(code, Optional.empty());
     }
 
     private List<String> retrieve(String text) {
@@ -34,13 +34,40 @@ class CivilCodeTest {
     }
 
     @Test void searchesWithoutNetworkAndExcludesRepealedProvisions() {
-        assertTrue(code.all().stream().map(CivilCode.Source::article).distinct().count() >= 139);
+        assertTrue(code.all().stream().map(LawLibrary.Source::article).distinct().count() >= 1719);
         assertFalse(code.all().stream().anyMatch(s -> s.text().contains("Утратил силу")));
         assertTrue(retrieve(CONTRACT).containsAll(List.of("gk-782-1","gk-781-1")));
         assertTrue(retrieve("Квартира передаётся по договору найма. Выселение возможно без суда.").contains("gk-687-1"));
         assertTrue(retrieve("Договор подряда. Заказчик может отказаться в любой момент.").contains("gk-717-1"));
         assertTrue(retrieve("Применяется статья 381.1 ГК РФ.").contains("gk-381.1-1"));
-        assertTrue(retrieve("Трудовой договор. Испытательный срок три месяца.").isEmpty());
+        var labor = retrieve("Трудовой договор. Испытательный срок три месяца.");
+        assertTrue(labor.contains("tk-70-1"));
+        assertTrue(labor.stream().allMatch(id -> id.startsWith("tk-")));
+        assertTrue(retrieve("Потребитель вправе отказаться от договора оказания услуг.").contains("zpp-32-1"));
+        assertTrue(retrieve("Наниматель оплачивает коммунальные услуги.").contains("zhk-153-1"));
+    }
+
+    @Test void keepsNumbersAndLabelsSeparate() {
+        for (String id : List.of("gk", "zhk", "tk", "zpp")) {
+            String name = switch (id) {
+                case "tk" -> "ТК РФ";
+                case "zhk" -> "ЖК РФ";
+                case "zpp" -> "Закона РФ «О защите прав потребителей»";
+                default -> "ГК РФ";
+            };
+            var first = retrieve("Применяется статья 16 " + name).get(0);
+            assertEquals(id + "-16-1", first);
+            assertTrue(code.find(first).label().contains(name));
+        }
+        assertEquals("zpp-16-1",retrieve("ст. 16 ЗоЗПП").get(0));
+        assertEquals("zpp-18-1",retrieve("ст. 18 Закона РФ № 2300-1").get(0));
+        assertEquals("ч. 2 ст. 153 ЖК РФ",code.find(retrieve("ч. 2 ст. 153 ЖК РФ").get(0)).label());
+        assertTrue(code.find("zpp-intro-1").text().contains("потребитель -"));
+        assertNull(code.find("tk-351.2-1"));
+        assertNull(code.find("zhk-201-1"));
+        assertTrue(code.all().stream().noneMatch(s -> s.text().contains("Не применяется с 1 июля 2019") ||
+                s.text().contains("Части 12 - 15 утратили силу") || s.text().contains("Наименование главы 35 исключено")));
+        assertNull(code.find("zpp-26-1"));
     }
 
     @Test void acceptsOnlyRetrievedIdsAndVerbatimContractQuotes() throws Exception {
@@ -54,8 +81,8 @@ class CivilCodeTest {
 
     @Test void degradesWhenVectorStoreIsDown() {
         var unavailable = mock(LawIndex.class);
-        when(unavailable.keywords(anyString())).thenThrow(new IllegalStateException());
-        retriever = new CivilCodeRetriever(code, Optional.of(unavailable));
+        when(unavailable.keywords(anyString(),anyString(),anyString())).thenThrow(new IllegalStateException());
+        retriever = new LawRetriever(code, Optional.of(unavailable));
         assertTrue(retrieve(CONTRACT).contains("gk-782-1"));
     }
 

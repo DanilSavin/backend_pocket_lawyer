@@ -90,11 +90,25 @@ h1 {
   font-size: clamp(2rem, 4.48vw, 3.875rem);
   line-height: 1;
   letter-spacing: -.006em;
-  margin: 16px 0 46px;
+  margin: 16px 0 28px;
 }
 em { display: block; color: var(--green); font-style: normal }
 .pitch p { font-size: clamp(1.05rem, 1.45vw, 1.25rem); line-height: 1.55; max-width: 580px }
-.hero-actions { display: flex; gap: 12px; margin: clamp(32px, 5.2vw, 75px) 0 12px }
+.law-summary {
+  margin-top: 13px;
+  min-height: 42px;
+  padding: 8px 12px;
+  gap: 8px;
+  color: var(--green);
+  font-size: .9rem;
+  font-weight: 750;
+  background: #e4efe7;
+  border-radius: 9px;
+}
+.law-summary:hover { background: #d7e9dd }
+.law-summary svg { flex: none }
+.law-summary .separator { color: #69928a }
+.hero-actions { display: flex; gap: 12px; margin: clamp(26px, 2.45vw, 35px) 0 12px }
 .hero-actions button { min-height: 57px; padding: 12px clamp(14px, 1.8vw, 26px); font-size: .94rem; font-weight: 700 }
 .outline { color: var(--green); border: 1px solid #b7cbbf; background: transparent }
 .outline:hover { background: #e5efe8; border-color: var(--green) }
@@ -162,8 +176,12 @@ em { display: block; color: var(--green); font-style: normal }
   margin-bottom: 9px;
 }
 .preview-body strong { display: block; text-transform: uppercase; font-size: .61rem; margin-bottom: 4px; font-weight: 800 }
+.preview-laws { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin-top: 5px }
+.preview-laws svg { width: 17px; color: var(--green) }
+.preview-laws .link { min-height: 34px; font-size: .79rem; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: #9ebdb2; border-radius: 2px }
+.preview-laws .link:hover { text-decoration-color: currentColor }
 .suggestion {
-  margin-top: 16px;
+  margin-top: 8px;
   min-height: 74px;
   background: var(--mint);
   color: var(--green);
@@ -203,26 +221,69 @@ em { display: block; color: var(--green); font-style: normal }
 .contracts h2, .trust h2 { margin: 8px 0 7px }
 .contracts > p { font-size: .96rem }
 .contract-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 20px }
-.contract-grid button {
+.contract-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  background: #fcfdfb;
+  border-radius: 15px;
+}
+.contract-card:focus-within, .contract-card:hover { border-color: #9abdaf }
+.contract-select {
+  position: relative;
+  display: flex;
+  flex: 1;
   flex-direction: column;
   align-items: flex-start;
   justify-content: flex-start;
-  background: #fcfdfb;
-  border: 1px solid var(--line);
   text-align: left;
-  min-height: 151px;
-  padding: 15px 17px 9px;
-  font-size: .82rem;
-  font-weight: 400;
-  line-height: 1.3;
+  min-height: 126px;
+  padding: 15px 17px;
+  background: transparent;
+  border-radius: 14px 14px 0 0;
+  font-size: .85rem;
+  font-weight: 450;
+  line-height: 1.4;
   color: var(--muted);
-  border-radius: 15px;
 }
-.contract-grid button:hover { border-color: var(--green); background: var(--mint) }
-.contract-grid strong { font-size: 1.07rem; font-weight: 750; color: #172a2c }
-.contract-grid span:first-child { font-size: .69rem; font-weight: 750; color: var(--green); margin-bottom: 2px }
-.contract-grid span:last-child { margin: auto 7px 0 auto; color: var(--green); font-size: 1.15rem; font-weight: 700 }
-
+.contract-select:hover, .card-example:hover { background: var(--mint) }
+.contract-select strong { font-size: 1.07rem; font-weight: 750; color: #172a2c }
+.contract-select span:first-child { font-size: .74rem; font-weight: 750; color: var(--green) }
+.contract-select span:last-child { position: absolute; top: 11px; right: 16px; color: var(--green); font-size: 1.15rem }
+.card-example {
+  width: 100%;
+  justify-content: space-between;
+  padding: 10px 17px;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 14px 14px;
+  font-size: .86rem;
+}
+.card-example span { font-size: 1.1rem }
+.example-picker h2 { font-size: 1.6rem; margin-top: 8px }
+.example-picker p { font-size: .92rem; margin: 10px 0 18px }
+.example-picker button {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  width: 100%;
+  padding: 14px;
+  margin-top: 9px;
+  gap: 12px;
+  background: #fcfdfb;
+  color: var(--green);
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.example-picker button:hover, .example-picker [aria-current] { background: var(--mint); border-color: #9abdaf }
+.example-number { padding: 8px; background: var(--mint); font-size: .89rem; border-radius: 9px }
+.example-picker strong { color: #172a2c; font-weight: 750 }
+.example-picker small { display: block; font-size: .81rem; font-weight: 475; margin-top: 3px }
+.report-nav { display: flex; justify-content: space-between; gap: 6px; align-items: center }
+@media (max-width: 560px) {
+  .report-nav { font-size: .86rem }
+  .example-picker button { gap: 9px; padding: 10px; font-size: .9rem }
+  .example-picker small { font-size: .76rem }
+}
 .trust { border-top: 1px solid var(--line) }
 .trust-grid { display: grid; grid-template-columns: 1.09fr 1fr; gap: 5.5%; align-items: start; margin: 30px 0 35px }
 .privacy { background: #e7f0e9; padding: 19px 24px 25px; border: 1px solid #d3e6d6; border-radius: 15px }
@@ -286,6 +347,26 @@ dialog::backdrop { background: #10292e66 }
   padding: 0;
 }
 .dialog-close:hover { background: var(--mint) }
+.law-info .eyebrow { margin-bottom: 10px; padding-right: 28px }
+.law-info h2 { font-size: clamp(1.33rem, 3vw, 1.65rem); line-height: 1.25 }
+.law-info p, .law-info blockquote { margin: 15px 0; font-size: .94rem }
+.law-info ul { padding: 0; margin: 18px 0; border-top: 1px solid var(--line) }
+.law-info li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: .92rem;
+  font-weight: 650;
+  gap: 16px;
+  border-bottom: 1px solid var(--line);
+  padding-block: 13px;
+}
+.law-info li b { color: var(--green); white-space: nowrap; font-size: .84rem }
+.law-info small { display: block; font-size: .8rem; font-weight: 475 }
+.law-info blockquote { line-height: 1.65; border-left: 3px solid #90b8a2; padding-left: 13px }
+.law-info .article-link { display: inline-block; margin-top: 18px; font-size: .94rem }
+.law-update { margin-bottom: 14px; padding: 12px 15px; border-radius: 10px; background: var(--mint); font-weight: 700; font-size: .87rem; color: var(--green) }
+.law-update small { margin-top: 4px }
 .steps { padding-left: 20px }
 .steps li { margin-bottom: 12px }
 @media (max-width: 1150px) {
@@ -309,10 +390,11 @@ dialog::backdrop { background: #10292e66 }
   .hero { padding: 26px 0 32px }
   .pitch { padding: 0 }
   .eyebrow { font-size: .645rem }
-  h1 { font-size: clamp(2.15rem, 11vw, 3.375rem); margin: 10px 0 29px }
+  h1 { font-size: clamp(2.15rem, 11vw, 3.375rem); margin: 10px 0 20px }
   em { margin-top: 6px }
   .pitch p { font-size: .96rem; line-height: 1.5 }
-  .hero-actions { margin: 44px 0 9px }
+  .law-summary { font-size: .82rem; padding: 7px 10px; min-height: 40px; margin-top: 12px }
+  .hero-actions { margin: 24px 0 9px }
   .sample-note { font-size: .75rem }
   .pitch small { font-size: .625rem; margin-top: 3px }
   .intro { gap: 22px }
@@ -326,7 +408,11 @@ dialog::backdrop { background: #10292e66 }
   .preview h2 { font-size: clamp(.94rem, 4.6vw, 1.3rem); margin: 11px 0 17px }
   .preview blockquote { min-height: 93px }
   .preview-body strong { font-size: .55rem }
-  .suggestion { min-height: 75px; font-size: .74rem; margin-top: 16px }
+  .preview-laws { column-gap: 9px }
+  .preview-laws .link { font-size: .74rem; min-height: 38px }
+  .suggestion { min-height: 75px; font-size: .74rem }
+  .law-info li { font-size: .85rem; gap: 10px }
+  .law-info li b { font-size: .78rem }
   .suggestion strong { font-size: .59rem }
   .preview footer { font-size: .575rem }
   .benefits { margin-top: 42px }
@@ -346,8 +432,7 @@ dialog::backdrop { background: #10292e66 }
   .document-icon { width: 33px; height: 36px }
   .header-check { min-height: 34px; padding: 7px 15px; font-size: .73rem; gap: 5px }
   .contract-grid { grid-template-columns: 1fr }
-  .contract-grid button { min-height: auto; position: relative; padding: 16px 38px 16px 16px }
-  .contract-grid span:last-child { position: absolute; top: 14px; right: 12px }
+  .contract-select { min-height: auto; gap: 5px }
   .contracts > p { font-size: .9rem }
 }
 @media (max-width: 365px) {
@@ -356,4 +441,7 @@ dialog::backdrop { background: #10292e66 }
   .preview { --inset: 12px; box-shadow: 6px 0 0 6px #e3ede5 }
   .preview-heading strong { font-size: .7rem }
   .demo-label { padding-inline: 5px }
+  .preview-laws { column-gap: 6px }
+  .preview-laws .link { font-size: .69rem }
+  .law-summary { font-size: .76rem; gap: 6px }
 }

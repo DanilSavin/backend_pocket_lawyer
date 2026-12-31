@@ -10,7 +10,7 @@ export default function UploadForm({file,loading,phase,error,select,clear,submit
     <progress aria-label="Подготовка разбора"/>
     <small>{demo?'Учебный пример без отправки данных':phase==='reading'?'Получаем ответ сервера':'Ожидаем ответ сервера. Проверка может занять несколько минут.'}</small>
   </section>
-  return <form className={'upload '+(dragging?'drag':'')} onSubmit={submit}
+  return <form className={'upload '+(dragging?'drag':'')} onSubmit={event => submit(event, contract)}
     onDragOver={e=>{e.preventDefault(); if(!demo&&!loading)setDragging(true)}}
     onDragLeave={()=>setDragging(false)}
     onDrop={e=>{e.preventDefault();setDragging(false);if(!demo&&!loading)select(e.dataTransfer.files[0])}}>
@@ -23,15 +23,15 @@ export default function UploadForm({file,loading,phase,error,select,clear,submit
       <path d="M21 57Q20 51 27 51H73L84 59H154Q162 59 160 66L153 99Q152 105 145 105H37Q30 105 29 99Z" fill="#6db39d"/>
       <circle cx="91" cy="81" r="15" fill="white"/><path d="M91 89V74m-6 6 6-6 6 6" fill="none" stroke="#11685e" strokeWidth="2.4" strokeLinecap="round"/>
     </svg>
-    <h2>{file ? file.name : demo ? 'Учебный договор' : contract || 'Выберите договор'}</h2>
+    <h2>{file ? file.name : contract?.name || 'Выберите договор'}</h2>
     <p role="status">{file?
-      (demo?'Пример оказания услуг · Без отправки данных':(file.size/1024/1024).toLocaleString('ru',{maximumFractionDigits:2})+' МБ · Файл ещё не отправлен'):
-      demo?'Демоверсия работает на примере договора оказания услуг.':'Перетащите сюда PDF, DOCX или TXT до 40 МБ'}</p>
+      (demo?'Учебный договор · Без отправки данных':(file.size/1024/1024).toLocaleString('ru',{maximumFractionDigits:2})+' МБ · Файл ещё не отправлен'):
+      demo?'Попробуйте проверку на вымышленном договоре.':'Перетащите сюда PDF, DOCX или TXT до 40 МБ'}</p>
     {error && <p className="error" role="alert">{error}</p>}
     {file ? <>
       <button key="submit" type="submit">{demo?'Открыть учебный разбор':'Отправить на проверку'}</button>
       <button className="link" type="button" onClick={clear}>Убрать файл</button>
-    </> : demo ? <button type="button" onClick={()=>select(sampleFile())}>Выбрать учебный файл</button> :
+    </> : demo ? <button type="button" onClick={()=>select(sampleFile(contract))}>Выбрать учебный файл</button> :
       <label className="choose">Выбрать файл<input type="file" accept=".pdf,.docx,.txt" onChange={e=>{select(e.target.files[0]);e.target.value=''}}/></label>}
     <div className="notice">
       <svg width="20" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v4"/></svg>

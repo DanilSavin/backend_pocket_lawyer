@@ -5,8 +5,8 @@ import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import ru.pocketlawyer.api.AnalysisResponse;
-import ru.pocketlawyer.rag.CivilCode;
-import ru.pocketlawyer.rag.CivilCodeRetriever;
+import ru.pocketlawyer.rag.LawLibrary;
+import ru.pocketlawyer.rag.LawRetriever;
 import ru.pocketlawyer.rag.LegalContext;
 import org.slf4j.LoggerFactory;
 import java.io.IOException;
@@ -19,11 +19,11 @@ public class LegalAnalysisService {
     private final DocumentValidator validator;
     private final String prompt;
     private final DocumentTextExtractor extractor;
-    private final CivilCodeRetriever retriever;
-    private final CivilCode code;
+    private final LawRetriever retriever;
+    private final LawLibrary code;
 
     public LegalAnalysisService(GigaChatClient gigaChat, AnalysisResponseParser parser, DocumentValidator validator,
-                                DocumentTextExtractor extractor, CivilCodeRetriever retriever, CivilCode code,
+                                DocumentTextExtractor extractor, LawRetriever retriever, LawLibrary code,
                                 @Value("classpath:prompts/contract-analysis-prompt.txt") Resource promptResource) {
         this.extractor = extractor;
         this.retriever = retriever;
@@ -45,7 +45,7 @@ public class LegalAnalysisService {
             String text = extractor.extract(file);
             context = LegalContext.search(text, retriever, code);
         } catch (IOException | RuntimeException e) {
-            LoggerFactory.getLogger(getClass()).warn("Поиск по ГК РФ пропущен: {}", e.getClass().getSimpleName());
+            LoggerFactory.getLogger(getClass()).warn("Поиск по законодательству пропущен: {}", e.getClass().getSimpleName());
         }
         return parser.parse(file, gigaChat.analyzeContract(file, context.augment(prompt)), context);
     }

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { analyzeDocument } from '../api/documents'
-import { demo, example } from '../example'
+import { demo } from '../example'
 export default function useDocumentAnalysis(){
   const [file,setFile]=useState(null)
   const [result,setResult]=useState(null)
@@ -19,7 +19,7 @@ export default function useDocumentAnalysis(){
     else if (!next.size || next.size>40*1024*1024) setError('Выберите непустой файл размером до 40 МБ.')
     else setFile(next)
   }
-  async function submit(event){
+  async function submit(event, example){
     event.preventDefault()
     if (!file || loading) return
     setPhase('waiting')

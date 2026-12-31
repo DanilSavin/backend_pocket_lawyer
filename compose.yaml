@@ -15,6 +15,7 @@ services:
       SERVER_FORWARD_HEADERS_STRATEGY: framework
     volumes:
       - backend_logs:/app/logs
+      - law_updates:/app/law-updates
     networks:
       - internal
 
@@ -36,6 +37,7 @@ secrets:
 
 volumes:
   backend_logs:
+  law_updates:
 
 networks:
   internal:

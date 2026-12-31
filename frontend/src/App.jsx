@@ -1,28 +1,61 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import Hero, { DocumentIcon } from './components/Hero'
-import { ContractTypes, Trust, HowItWorks, FilePrivacy } from './components/LandingSections'
+import { ContractTypes, ExamplePicker, Trust, HowItWorks, FilePrivacy } from './components/LandingSections'
+import { useLawStatus, LawList, ArticlePreview } from './components/LawInfo'
 import UploadForm from './components/UploadForm'
 import AnalysisResult from './components/AnalysisResult'
 import ContactFooter from './components/ContactFooter'
 import useDocumentAnalysis from './hooks/useDocumentAnalysis'
-import { demo, example, sampleFile } from './example'
+import { demo, examples, sampleFile } from './example'
+
+function exampleAtLocation() {
+  const match = examples.find(report => window.location.hash === '#example/' + report.id)
+  return match ? { report: match, file: sampleFile(match) } : null
+}
 
 export default function App() {
   const analysis = useDocumentAnalysis()
-  const [sample, setSample] = useState(null)
+  const laws = useLawStatus()
+  const showLaws = () => setDialog({ kind: 'laws' })
+  const [sample, setSample] = useState(exampleAtLocation)
   const [dialog, setDialog] = useState(null)
-  const result = sample ? example : analysis.result
+  const result = sample?.report ?? analysis.result
+  const activeExample = sample?.report ?? (demo ? analysis.result : null)
 
-  function openUpload(contract) {
-    setDialog({ kind: 'upload', contract })
+  useLayoutEffect(() => {
+    function followExample() {
+      const next = exampleAtLocation()
+      if (!next && !sample) return
+      if (analysis.loading || analysis.result) return
+      setDialog(null)
+      setSample(next)
+      if (next) window.scrollTo(0, 0)
+    }
+    window.addEventListener('hashchange', followExample)
+    return () => window.removeEventListener('hashchange', followExample)
+  }, [sample, analysis.loading, analysis.result])
+
+  function chooseExample() {
+    setDialog({ kind: 'examples' })
   }
 
-  function showExample() {
-    setSample(sampleFile())
+  function openUpload(contract) {
+    if (demo && !contract) setDialog({ kind: 'examples', upload: true })
+    else setDialog({ kind: 'upload', contract })
+  }
+
+  function showExample(report) {
+    setDialog(null)
+    analysis.clear()
+    const path = '#example/' + report.id
+    if (sample) window.history.replaceState(null, '', path)
+    else window.history.pushState(null, '', path)
+    setSample({ report, file: sampleFile(report) })
     window.scrollTo(0, 0)
   }
 
   function goHome() {
+    if (window.location.hash.startsWith('#example/')) window.history.replaceState(null, '', '#home')
     setSample(null)
     analysis.clear()
     setDialog(null)
@@ -47,7 +80,7 @@ export default function App() {
         ) : <>
           <nav aria-label="О сервисе">
             <button className="link" onClick={() => setDialog({ kind: 'how' })}>Как работает</button>
-            <button className="link" onClick={showExample}>Пример отчёта</button>
+            <button className="link" onClick={chooseExample} aria-haspopup="dialog">Примеры отчётов</button>
             <a href="#faq">Частые вопросы</a>
           </nav>
           <button className="header-check" onClick={() => openUpload()}>
@@ -59,20 +92,31 @@ export default function App() {
     </header>
     <main>
       {result ? <div className="container">
-        <button className="link back" onClick={goHome}>
-          {sample ? 'К выбору договора' : 'Проверить другой договор'}
-        </button>
-        <AnalysisResult result={result} file={sample || analysis.file} sample={demo || !!sample}/>
+        <div className="report-nav">
+          <button className="link back" onClick={goHome}>
+            <span aria-hidden="true">←</span> {activeExample ? 'На главную' : 'Проверить другой договор'}
+          </button>
+          {activeExample && <button className="link" onClick={chooseExample} aria-haspopup="dialog">
+            Другой пример <span aria-hidden="true">⌄</span>
+          </button>}
+        </div>
+        <AnalysisResult key={activeExample?.id ?? 'analysis'} result={result}
+          file={sample?.file ?? analysis.file} sample={!!activeExample}/>
       </div> : <>
-        <Hero onExample={showExample} onCheck={() => openUpload()} />
-        <ContractTypes onSelect={openUpload} />
-        <Trust onCheck={() => openUpload()} onExample={showExample} />
+        <Hero onExample={chooseExample} onCheck={() => openUpload()} laws={laws} onLaws={showLaws}
+          onArticle={source => setDialog({ kind: 'article', source })} />
+        <ContractTypes onSelect={openUpload} onExample={showExample} />
+        <Trust onLaws={showLaws} onCheck={() => openUpload()} onExample={chooseExample} />
       </>}
     </main>
     {!demo && <div className="container"><ContactFooter/></div>}
-    {dialog && (!result || dialog.kind === 'privacy') && (
+    {dialog && (!result || dialog.kind === 'privacy' || dialog.kind === 'examples') && (
       <Modal kind={dialog.kind} onClose={closeDialog} loading={analysis.loading}>
+          {dialog.kind === 'examples' && <ExamplePicker current={activeExample}
+            onSelect={dialog.upload ? openUpload : showExample} />}
           {dialog.kind === 'upload' && <UploadForm {...analysis} contract={dialog.contract}/>}
+          {dialog.kind === 'laws' && <LawList laws={laws} />}
+          {dialog.kind === 'article' && <ArticlePreview source={dialog.source} />}
           {dialog.kind === 'how' && <HowItWorks onCheck={() => openUpload()} />}
           {dialog.kind === 'privacy' && <>
             <h2>Что происходит с файлом</h2>
@@ -85,9 +129,12 @@ export default function App() {
 }
 
 const dialogLabels = {
+  examples: 'Примеры отчётов',
   upload: 'Проверка договора',
   how: 'Как проходит проверка',
   privacy: 'О данных',
+  laws: 'Какие законы учитываем',
+  article: 'Текст нормы из примера отчёта',
 }
 
 function Modal({ kind, onClose, loading, children }) {

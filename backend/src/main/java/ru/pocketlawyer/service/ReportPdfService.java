@@ -10,7 +10,7 @@ import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDBorderStyleDictionary;
 import org.springframework.stereotype.Service;
 import ru.pocketlawyer.api.AnalysisResponse;
-import ru.pocketlawyer.rag.CivilCode;
+import ru.pocketlawyer.rag.LawLibrary;
 
 import java.awt.Color;
 import java.io.ByteArrayOutputStream;
@@ -23,9 +23,9 @@ import java.util.List;
 
 @Service
 public class ReportPdfService {
-    private final CivilCode code;
+    private final LawLibrary code;
 
-    public ReportPdfService(CivilCode code) {
+    public ReportPdfService(LawLibrary code) {
         this.code = code;
     }
 
@@ -72,7 +72,7 @@ public class ReportPdfService {
                             if (requested == null) continue;
                             var source = code.find(requested.id());
                             if (source == null || !source.equals(requested)) continue;
-                            writer.link(source.label() + " · LegalActs " + source.edition(), source.url());
+                            writer.link(source.label() + " · " + source.edition(), source.url());
                             writer.paragraph(source.text(), 9, Color.DARK_GRAY);
                         }
                     }

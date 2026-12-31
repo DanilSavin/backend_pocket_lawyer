@@ -25,15 +25,15 @@ export default function FindingCard({
         <p>{finding.description}</p>
         {finding.legalBasis?.length > 0 && (
           <section className="legal-basis">
-            <h4>Нормы ГК РФ для сверки</h4>
+            <h4>Нормы закона для сверки</h4>
             {finding.legalBasis.map(source => (
               <details key={source.id}>
                 <summary>
-                  {source.point && `п. ${source.point} `}ст. {source.article} ГК РФ · {source.title}
+                  {source.citation} · {source.title}
                 </summary>
                 <p>{source.text}</p>
                 <small>{source.edition} · Текст загружен {source.retrievedOn.split('-').reverse().join('.')}</small>
-                <a href={source.url} target="_blank" rel="noopener noreferrer">Открыть статью на LegalActs ↗</a>
+                <a href={source.url} target="_blank" rel="noopener noreferrer">Открыть источник ↗</a>
               </details>
             ))}
           </section>

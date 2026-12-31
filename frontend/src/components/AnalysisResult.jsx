@@ -44,7 +44,7 @@ export default function AnalysisResult({ result, file, sample }) {
       <div className="file-toolbar">
         <div>
           <strong>{result.fileName}</strong>
-          <span className="analysis-complete">{sample ? 'Учебный пример' : 'Разбор готов'}</span>
+          <span className="analysis-complete">{sample ? 'Учебный пример · ' + result.role : 'Разбор готов'}</span>
         </div>
         {!sample && <button
           className="secondary"
