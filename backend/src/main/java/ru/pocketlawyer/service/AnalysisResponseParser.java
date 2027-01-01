@@ -22,8 +22,17 @@ public class AnalysisResponseParser {
     }
 
     public AnalysisResponse parse(String text, String modelAnswer, LegalContext context) {
+        return parse(text, modelAnswer, context, false);
+    }
+
+    AnalysisResponse parse(String text, String modelAnswer, LegalContext context, boolean requireComplete) {
         try {
             JsonNode answer = json.readTree(extractJson(modelAnswer));
+            if (requireComplete && (!answer.path("summary").isTextual() || answer.path("summary").asText().isBlank()
+                    || !List.of("LOW", "MEDIUM", "HIGH").contains(answer.path("riskLevel").asText())
+                    || !answer.path("weaknesses").isArray() || !answer.path("strengths").isArray())) {
+                throw new GigaChatException("GigaChat вернул неполный результат.");
+            }
             List<String> strengths = new ArrayList<>();
             answer.path("strengths").forEach(item -> strengths.add(item.asText()));
             List<AnalysisResponse.Finding> findings = new ArrayList<>();
@@ -44,7 +53,7 @@ public class AnalysisResponseParser {
                     answer.path("summary").asText("Не удалось составить резюме договора."), strengths, overallRiskLevel, findings,
                     (context.sources().isEmpty() ? "Нормы для сверки не подобраны. " :
                             "Подобраны нормы для сверки. Применимость норм и редакций требует проверки. ")
-                            + "Анализ ИИ не заменяет консультацию юриста.");
+                            + "Автоматическая проверка не заменяет консультацию юриста.");
         } catch (IOException e) {
             throw new GigaChatException("GigaChat вернул ответ в неожиданном формате. Повторите запрос.", e);
         }

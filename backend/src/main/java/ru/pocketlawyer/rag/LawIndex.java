@@ -37,9 +37,25 @@ public class LawIndex {
                     @Value("${rag.ollama-url}") String ollama) {
         this.code = code;
         db = new JdbcTemplate(new DriverManagerDataSource(url, "lawyer", password.strip()));
-        embeddings = model(ollama, 15000);
+        embeddings = model(ollama, 45000);
         // Loading BGE-M3 on a CPU-only server can take longer than a user request should wait.
         indexEmbeddings = model(ollama, 180000);
+    }
+
+    // Runs on the scheduler, independently of whether the current index needs rebuilding.
+    private long nextWarmup;
+    @Scheduled(initialDelay = 0, fixedDelay = 60000)
+    public void warmup() {
+        long now = System.currentTimeMillis();
+        if (now < nextWarmup) return;
+        try {
+            float[] vector = indexEmbeddings.embed("Проверка условий договора");
+            if (vector.length == 0) throw new IllegalStateException();
+            nextWarmup = System.currentTimeMillis() + 600_000;
+            log.info("Прогрев {} завершён за {} мс", MODEL, System.currentTimeMillis() - now);
+        } catch (RuntimeException e) {
+            log.warn("Прогрев {} отложен на минуту ({})", MODEL, e.getClass().getSimpleName());
+        }
     }
 
     private static EmbeddingModel model(String ollama, int timeoutMs) {

@@ -1,18 +1,4 @@
 services:
-  backend:
-    environment:
-      RAG_ENABLED: "true"
-      RAG_JDBC_URL: jdbc:postgresql://law-db:5432/law?connectTimeout=3&socketTimeout=30
-      RAG_OLLAMA_URL: http://law-ollama:11434
-    secrets:
-      - source: law_db_password
-        target: rag.password
-    depends_on:
-      law-db:
-        condition: service_healthy
-      law-ollama:
-        condition: service_started
-
   law-db:
     image: pgvector/pgvector:pg17
     restart: unless-stopped
@@ -32,6 +18,9 @@ services:
   law-ollama:
     image: ${OLLAMA_IMAGE:-ollama/ollama:latest}
     restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: 15m
+      OLLAMA_NUM_PARALLEL: "1"
     volumes: [law_models:/root/.ollama]
     networks: [internal]
     healthcheck:
@@ -54,6 +43,8 @@ services:
 volumes:
   law_data:
   law_models:
+    name: ${COMPOSE_PROJECT_NAME}_law_models
+    external: ${LAW_MODELS_EXTERNAL:-false}
 
 secrets:
   law_db_password:

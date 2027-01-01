@@ -5,6 +5,14 @@ from server import entities
 
 
 class RedactorTest(unittest.TestCase):
+    def test_party_label_is_not_a_name(self):
+        text = 'Заказчик возмещает расходы Исполнителя. Иван Петров'
+        def marked(value):
+            for token in ('Заказчик', 'Исполнителя', 'Иван Петров'):
+                start = value.index(token)
+                yield start, start + len(token), 'PER'
+        self.assertEqual(redact(text, marked)['text'], 'Заказчик возмещает расходы Исполнителя. [ФИО_1]')
+
     def test_explicit_labels_take_precedence(self):
         result = redact('ИНН 1234567890, СНИЛС 81234567890, тел. 8(800)123-45-67', lambda _: [])
         self.assertEqual(result['counts'], {'ИНН': 1, 'СНИЛС': 1, 'ТЕЛЕФОН': 1})

@@ -6,14 +6,15 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.time.*;
 import java.util.*;
-import java.util.regex.Pattern;
+
 
 @Service
 public class DocumentReviews {
-    private static final int MAX_CHARS = 300_000;
-    private static final String MASK = "[СКРЫТО]";
-    private static final Pattern MARKER = Pattern.compile("\\[[А-ЯЁ_0-9]{2,40}]");
-    private static final Pattern CONTENT = Pattern.compile("\\p{L}{2,}");
+    static final int MAX_CHARS = 1_000_000;
+    // Allow room for automatic placeholders and manual replacements.
+    static final int MAX_REVIEW_CHARS = 1_250_000;
+    static final String TOO_LONG = "В договоре больше 1 000 000 знаков. Разделите его на несколько файлов.";
+    private static final Duration LIFETIME = Duration.ofMinutes(15);
     private final DocumentValidator validator;
     private final DocumentTextExtractor extractor;
     private final LocalRedactor redactor;
@@ -42,6 +43,9 @@ public class DocumentReviews {
         private final String text;
         private Approved(String text) { this.text = text; }
         public String text() { return text; }
+        Approved slice(int start, int end) {
+            return start == 0 && end == text.length() ? this : new Approved(text.substring(start, end));
+        }
     }
 
     // null chat identifies a browser draft. Its random capability is sent only in the request body.
@@ -50,21 +54,16 @@ public class DocumentReviews {
         String text;
         try {
             text = extractor.extract(file).replace("\r\n","\n").replace('\r','\n');
+        } catch (DocumentValidationException e) {
+            throw e;
         } catch (Exception ignored) {
-            throw invalid("Не удалось прочитать договор. Для скана нужен документ с текстовым слоем. ИИ ничего не отправлено.");
+            throw invalid("Не удалось прочитать договор. Для скана нужен документ с текстовым слоем. Проверка не началась.");
         }
-        validate(text);
+        if (text.length() > MAX_CHARS) throw invalid(TOO_LONG);
+        ReviewText.validate(text);
         var masked = redactor.redact(text);
-        validate(masked.text());
-        return store(chat, masked.text(), masked.counts(), clock.instant().plusSeconds(900));
-    }
-
-    private static void validate(String text) {
-        if (text.length() > MAX_CHARS)
-            throw invalid("Текст превышает 300 000 знаков. Разделите документ на части.");
-        if (text.indexOf('\0') >= 0 || text.indexOf('\uFFFD') >= 0 ||
-                !CONTENT.matcher(MARKER.matcher(text).replaceAll(" ")).find())
-            throw invalid("Нет читаемого текста для анализа. Проверьте формат и кодировку документа.");
+        ReviewText.validate(masked.text());
+        return store(chat, masked.text(), masked.counts(), clock.instant().plus(LIFETIME));
     }
 
     private synchronized Draft store(Long chat, String text, Map<String,Integer> counts, Instant expires) {
@@ -103,10 +102,10 @@ public class DocumentReviews {
         var lines = draft.text.split("\n",-1);
         for (int n : numbers) {
             if (n < 1 || n > lines.length) throw invalid("Укажите номера строк из файла предпросмотра.");
-            lines[n-1] = MASK;
+            lines[n-1] = ReviewText.MASK;
         }
         String text = String.join("\n", lines);
-        validate(text);
+        ReviewText.validate(text);
         return store(chat, text, draft.counts, draft.expiresAt);
     }
 
@@ -119,22 +118,8 @@ public class DocumentReviews {
             if (entry == null || !Objects.equals(chat, entry.chat)) throw expired();
             pending.remove(request.id);
         }
-        String text = entry.draft.text;
-        if (request.masks == null || request.masks.size() > 100) throw invalid("Проверьте список скрытых фрагментов.");
-        // Apply only deletions to the reviewed draft. Never accept replacement text or a new file.
-        for (Mask mask : request.masks) {
-            if (mask == null || mask.start < 0 || mask.end <= mask.start || mask.end > text.length()
-                    || Character.isLowSurrogate(text.charAt(mask.start))
-                    || Character.isHighSurrogate(text.charAt(mask.end - 1)))
-                throw invalid("Неверные границы выделения. Подготовьте текст заново.");
-            String selected = text.substring(mask.start, mask.end);
-            if (selected.isBlank()) throw invalid("Выделите фрагмент с данными.");
-            text = mask.all ? text.replace(selected, MASK)
-                    : text.substring(0, mask.start) + MASK + text.substring(mask.end);
-            if (text.length() > MAX_CHARS) throw invalid("Слишком много замен. Выделите более длинный фрагмент.");
-        }
-        validate(text);
-        return new Approved(text);
+
+        return new Approved(ReviewText.apply(entry.draft.text, request.masks));
     }
 
     private static DocumentValidationException invalid(String message) { return new DocumentValidationException(message); }

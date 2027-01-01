@@ -37,6 +37,14 @@ class DocumentReviewsTest {
         assertThrows(DocumentValidationException.class, () -> reviews.prepare(file,null));
     }
 
+    @Test void rejectsLongTextWithoutSendingATruncatedCopy() {
+        var large = new MockMultipartFile("file", "large.txt", "text/plain",
+                "a".repeat(1_000_001).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        var error = assertThrows(DocumentValidationException.class, () -> reviews.prepare(large, null));
+        assertTrue(error.getMessage().contains("1 000 000"));
+        verifyNoInteractions(redactor);
+    }
+
     @Test void rejectInvalidMaskOrEmptyResult() {
         when(clock.instant()).thenReturn(Instant.now());
         when(redactor.redact("Договор")).thenReturn(new LocalRedactor.Result("Договор",Map.of()));

@@ -1,7 +1,19 @@
-dialog:has(.privacy-review) { width: min(840px, 94vw); max-height: 95dvh }
-.privacy-review { display: grid; gap: 12px; font-size: .92rem; grid-template-columns: minmax(0, 1fr) }
-.privacy-review .eyebrow { padding-right: 28px }
-.privacy-review h2 { font-size: clamp(1.4rem, 3vw, 1.8rem) }
+dialog:has(.privacy-review) {
+  width: min(840px, 94vw);
+  max-height: 95dvh;
+}
+.privacy-review {
+  display: grid;
+  gap: 12px;
+  font-size: 0.92rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.privacy-review .eyebrow {
+  padding-right: 28px;
+}
+.privacy-review h2 {
+  font-size: clamp(1.4rem, 3vw, 1.8rem);
+}
 .privacy-review textarea {
   width: 100%;
   resize: vertical;
@@ -12,35 +24,109 @@ dialog:has(.privacy-review) { width: min(840px, 94vw); max-height: 95dvh }
   padding: 18px;
   background: #fcfdfb;
   color: inherit;
-  font: 1rem/1.65 Arial, sans-serif;
+  font:
+    1rem/1.65 Arial,
+    sans-serif;
   tab-size: 4;
   overscroll-behavior: contain;
 }
-.privacy-review textarea::selection { color: white; background: var(--green) }
-.mask-counts, .mask-actions, .review-submit, .privacy-review label {
+.privacy-review textarea::selection {
+  color: white;
+  background: var(--green);
+}
+.mask-counts,
+.mask-actions,
+.review-submit,
+.privacy-review label {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
 }
-.mask-counts { color: var(--muted); font-size: .8rem; gap: 6px }
-.mask-counts span { font-weight: 700; border-radius: 6px; background: var(--mint); color: var(--green); padding: 4px 8px }
-.mask-actions button { min-height: 38px; font-size: .84rem }
-.mask-actions button:not(.link) { padding: 8px 12px; background: var(--mint); color: var(--green) }
-.mask-actions button:not(.link):enabled:hover { background: #daede3 }
-.mask-actions .link { margin-left: auto }
-.privacy-review label { flex-wrap: nowrap; padding-top: 16px; border-top: 1px solid var(--line); cursor: pointer; font-weight: 600 }
-.privacy-review input { margin: 0 3px 0 0; width: 19px; height: 19px; flex: none; accent-color: var(--green) }
-.privacy-review button:disabled { opacity: .53; cursor: default; text-decoration: none }
-.privacy-review [role=alert] { color: #a1342a }
-.review-submit { justify-content: space-between; margin-top: 4px }
+.mask-counts {
+  color: var(--muted);
+  font-size: 0.8rem;
+  gap: 6px;
+}
+.mask-counts span {
+  font-weight: 700;
+  border-radius: 6px;
+  background: var(--mint);
+  color: var(--green);
+  padding: 4px 8px;
+}
+.mask-actions button {
+  min-height: 38px;
+  font-size: 0.84rem;
+}
+.mask-actions button:not(.link) {
+  padding: 8px 12px;
+  background: var(--mint);
+  color: var(--green);
+}
+.mask-actions button:not(.link):enabled:hover {
+  background: #daede3;
+}
+.mask-actions .link {
+  margin-left: auto;
+}
+.privacy-review label {
+  flex-wrap: nowrap;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+  font-weight: 600;
+}
+.privacy-review input {
+  margin: 0 3px 0 0;
+  width: 19px;
+  height: 19px;
+  flex: none;
+  accent-color: var(--green);
+}
+.privacy-review button:disabled {
+  opacity: 0.53;
+  cursor: default;
+  text-decoration: none;
+}
+.privacy-review [role='alert'] {
+  color: #a1342a;
+}
+.review-submit {
+  justify-content: space-between;
+  margin-top: 4px;
+}
 @media (max-width: 600px) {
-  dialog:has(.privacy-review) .dialog-content { padding: 20px 16px 10px }
-  .privacy-review { font-size: .84rem; gap: 10px }
-  .privacy-review textarea { height: 28dvh; padding: 12px; line-height: 1.5 }
-  .mask-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 4px }
-  .mask-actions button:not(.link) { font-size: .78rem; padding: 6px }
-  .mask-actions .link { grid-column: 1/-1; min-height: 32px }
-  .review-submit { flex-direction: column-reverse; gap: 2px }
-  .review-submit button { width: 100% }
+  dialog:has(.privacy-review) .dialog-content {
+    padding: 20px 16px 10px;
+  }
+  .privacy-review {
+    font-size: 0.84rem;
+    gap: 10px;
+  }
+  .privacy-review textarea {
+    height: 28dvh;
+    padding: 12px;
+    line-height: 1.5;
+  }
+  .mask-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+  .mask-actions button:not(.link) {
+    font-size: 0.78rem;
+    padding: 6px;
+  }
+  .mask-actions .link {
+    grid-column: 1/-1;
+    min-height: 32px;
+  }
+  .review-submit {
+    flex-direction: column-reverse;
+    gap: 2px;
+  }
+  .review-submit button {
+    width: 100%;
+  }
 }

@@ -70,7 +70,7 @@ class TelegramMessageHandlerTest {
         verifyNoInteractions(client, analysis, pdf);
     }
 
-    @Test void namesGigaChatOnlyForAnalysisFailures() throws Exception {
+    @Test void reportsAnalysisFailureWithoutInternalDetails() throws Exception {
         doReturn(content()).when(client).download("id");
         when(analysis.analyze(any())).thenThrow(new GigaChatException("internal details"));
         handler.handle(json.readTree("""

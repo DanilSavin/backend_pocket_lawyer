@@ -29,7 +29,7 @@ def application(env, respond):
         if (env['REQUEST_METHOD'], env['PATH_INFO']) != ('POST', '/redact'):
             raise ValueError()
         size = int(env['CONTENT_LENGTH'])
-        if not 0 < size <= 1200000:
+        if not 0 < size <= 4_000_000:
             raise ValueError()
         text = env['wsgi.input'].read(size).decode('utf-8')
         result = json.dumps(redact(text, entities), ensure_ascii=False).encode()

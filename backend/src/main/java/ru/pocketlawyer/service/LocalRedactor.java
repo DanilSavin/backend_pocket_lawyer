@@ -26,7 +26,7 @@ public class LocalRedactor {
 
     public Result redact(String text) {
         try {
-            var request = HttpRequest.newBuilder(endpoint).timeout(Duration.ofSeconds(105))
+            var request = HttpRequest.newBuilder(endpoint).timeout(Duration.ofSeconds(245))
                     .header("Content-Type","text/plain; charset=utf-8")
                     .POST(HttpRequest.BodyPublishers.ofString(text)).build();
             var response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
@@ -39,6 +39,6 @@ public class LocalRedactor {
         } catch (java.io.IOException | RuntimeException ignored) {
             // HTTP and JSON errors can contain the text being redacted.
         }
-        throw new DocumentValidationException("Не удалось скрыть данные. Документ не передан ИИ. Попробуйте позже.");
+        throw new DocumentValidationException("Не удалось скрыть данные. Проверка договора не началась. Попробуйте позже.");
     }
 }

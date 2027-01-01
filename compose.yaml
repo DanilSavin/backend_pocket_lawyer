@@ -1,5 +1,8 @@
 name: pocket-lawyer
 
+include:
+  - compose.rag.yaml
+
 services:
   backend:
     build:
@@ -9,16 +12,25 @@ services:
     secrets:
       - source: gigachat_auth_key
         target: gigachat.auth-key
+      - source: law_db_password
+        target: rag.password
     environment:
       GIGACHAT_SCOPE: GIGACHAT_API_PERS
       GIGACHAT_MODEL: GigaChat-3-Ultra
       SERVER_FORWARD_HEADERS_STRATEGY: framework
       PRIVACY_URL: http://privacy:8000
+      RAG_ENABLED: "true"
+      RAG_JDBC_URL: jdbc:postgresql://law-db:5432/law?connectTimeout=3&socketTimeout=30
+      RAG_OLLAMA_URL: http://law-ollama:11434
     depends_on:
+      law-db:
+        condition: service_healthy
+      law-ollama:
+        condition: service_started
       privacy:
         condition: service_healthy
     tmpfs:
-      - /tmp:rw,noexec,nosuid,size=192m
+      - /tmp:rw,noexec,nosuid,size=512m
     volumes:
       - backend_logs:/app/logs
       - law_updates:/app/law-updates
@@ -48,7 +60,7 @@ services:
     depends_on:
       - backend
     tmpfs:
-      - /tmp:rw,noexec,nosuid,size=128m
+      - /tmp:rw,noexec,nosuid,size=256m
     ports:
       - "80:80"
     networks:

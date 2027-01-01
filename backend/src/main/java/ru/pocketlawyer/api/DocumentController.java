@@ -13,6 +13,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.UUID;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.Map;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpServletResponse;
 import ru.pocketlawyer.service.DocumentValidationException;
 
 @RestController
@@ -23,9 +28,11 @@ public class DocumentController {
     private final ReportPdfService reportPdfService;
 
     private final DocumentReviews reviews;
+    private final ObjectMapper json;
 
     public DocumentController(LegalAnalysisService analysisService, ReportPdfService reportPdfService,
-                              DocumentReviews reviews) {
+                              DocumentReviews reviews, ObjectMapper json) {
+        this.json = json;
         this.reviews = reviews;
         this.analysisService = analysisService;
         this.reportPdfService = reportPdfService;
@@ -49,13 +56,42 @@ public class DocumentController {
         reviews.discard(discard.id());
     }
 
-    @PostMapping(value = "/analyze", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(value = "/analyze", params = "progress!=true", consumes = MediaType.APPLICATION_JSON_VALUE)
     public WebAnalysis analyze(@RequestBody DocumentReviews.Confirmation request) {
         var approved = reviews.confirm(request, null);
         return new WebAnalysis(analysisService.analyze(approved), approved.text());
     }
 
     public record WebAnalysis(@JsonUnwrapped AnalysisResponse analysis, String previewText) {}
+
+    @PostMapping(value = "/analyze", params = "progress=true", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public void stream(@RequestBody DocumentReviews.Confirmation request, HttpServletResponse response) throws IOException {
+        var approved = reviews.confirm(request, null);
+        response.setContentType("application/x-ndjson");
+        try {
+            var result = analysisService.analyze(approved, (completed, total) ->
+                    send(response, Map.of("completed", completed, "total", total)));
+            send(response, Map.of("result", new WebAnalysis(result, approved.text())));
+        } catch (UncheckedIOException disconnected) {
+            // Do not schedule more requests after the browser has closed the stream.
+            log.info("Соединение с браузером прервано");
+        } catch (RuntimeException error) {
+            log.warn("Проверка не завершена: {}", error.getClass().getSimpleName());
+            send(response, Map.of("message", "Проверка договора прервалась. "
+                    + "Полный отчёт не сформирован. Загрузите документ заново позже."));
+        }
+    }
+
+    private void send(HttpServletResponse response, Object event) {
+        try {
+            var output = response.getOutputStream();
+            output.write(json.writeValueAsBytes(event));
+            output.write('\n');
+            output.flush();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
 
     @PostMapping(value = "/report", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_PDF_VALUE)
     public org.springframework.http.ResponseEntity<byte[]> report(@RequestBody AnalysisResponse analysis) {

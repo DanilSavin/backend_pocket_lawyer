@@ -37,9 +37,13 @@ public record LegalContext(String contract, List<LawLibrary.Source> sources) {
     }
 
     public static LegalContext search(String text, LawRetriever retriever, LawLibrary code) {
+        return search(text, retriever, code, "");
+    }
+
+    public static LegalContext search(String text, LawRetriever retriever, LawLibrary code, String intro) {
         if (text.isBlank()) return EMPTY;
         var view = code.view();
-        var docs = retriever.retrieve(new org.springframework.ai.rag.Query(text), view);
+        var docs = retriever.retrieve(new org.springframework.ai.rag.Query(intro.isEmpty() ? text : intro + "\n" + text), view);
         return new LegalContext(SPACES.matcher(text).replaceAll(" "), docs.stream().map(d -> view.sources().get(d.getId())).toList());
     }
 }

@@ -21,11 +21,34 @@ class DocumentPreviewTest {
     private final LegalAnalysisService service = mock(LegalAnalysisService.class);
     private final LocalRedactor redactor = mock(LocalRedactor.class);
     private final DocumentReviews reviews = new DocumentReviews(new DocumentValidator(), new DocumentTextExtractor(), redactor);
-    private final DocumentController controller = new DocumentController(service,mock(ReportPdfService.class),reviews);
+    private final DocumentController controller = new DocumentController(service,mock(ReportPdfService.class),reviews,new com.fasterxml.jackson.databind.ObjectMapper());
 
-    @Test void namesProviderWithoutExposingTechnicalDetails() {
+    @Test void sendsProgressAndOnlyOneCompleteReport() throws Exception {
+        var mvc = MockMvcBuilders.standaloneSetup(controller).build();
+        var json = new com.fasterxml.jackson.databind.ObjectMapper();
+        when(redactor.redact(anyString())).thenReturn(new LocalRedactor.Result("Договор", Map.of()));
+        var draft = controller.prepare(new MockMultipartFile("file","test.txt",null,"test".getBytes()));
+        when(service.analyze(any(),any())).thenAnswer(call -> {
+            var progress = call.<java.util.function.BiConsumer<Integer,Integer>>getArgument(1);
+            progress.accept(0,2);
+            progress.accept(1,2);
+            progress.accept(2,2);
+            return new AnalysisResponse("Договор.txt",14,"Итог",List.of(),"LOW",List.of(),"Оговорка");
+        });
+        var result = mvc.perform(post("/api/documents/analyze?progress=true").contentType("application/json")
+                .content(json.writeValueAsBytes(new DocumentReviews.Confirmation(draft.id(),true,List.of()))))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        assertEquals("application/x-ndjson", result.getContentType());
+        var lines = result.getContentAsString(java.nio.charset.StandardCharsets.UTF_8).lines().toList();
+        assertEquals(4,lines.size());
+        for (int i=0;i<3;i++) assertEquals(i,json.readTree(lines.get(i)).get("completed").asInt());
+        assertEquals("Итог",json.readTree(lines.get(3)).at("/result/summary").asText());
+        assertEquals("Договор",json.readTree(lines.get(3)).at("/result/previewText").asText());
+    }
+
+    @Test void reportsFailureWithoutExposingProviderOrTechnicalDetails() {
         var error = controller.handle(new GigaChatException("sensitive details"));
-        assertTrue(error.message().contains("GigaChat"));
+        assertEquals("Не удалось проверить договор. Попробуйте ещё раз позже.", error.message());
         assertFalse(error.message().contains("sensitive"));
     }
 

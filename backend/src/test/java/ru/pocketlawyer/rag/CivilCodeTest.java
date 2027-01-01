@@ -99,7 +99,7 @@ class CivilCodeTest {
             {"weaknesses":[{"quote":"%s","lawIds":["gk-782-1","gk-9999-1"],"legalBasis":[{"url":"https://invalid.example"}]}]}
             """.formatted(QUOTE));
         var answer = service.analyze(approved);
-        assertEquals(List.of(code.find("gk-782-1")), answer.findings().get(0).legalBasis());
+        assertEquals(List.of(code.find("gk-782-1"), code.find("gk-781-1")), answer.findings().get(0).legalBasis());
         var restored = json.readValue(json.writeValueAsBytes(answer),answer.getClass());
         var pdf = new ReportPdfService(code).create(restored);
         try (var doc = Loader.loadPDF(pdf)) {

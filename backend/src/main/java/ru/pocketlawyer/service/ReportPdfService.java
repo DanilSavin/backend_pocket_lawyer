@@ -57,14 +57,18 @@ public class ReportPdfService {
             writer.spacer(10);
             writer.heading("Риски и рекомендации", 15, new Color(23, 68, 155));
             if (analysis.findings() == null || analysis.findings().isEmpty()) {
-                writer.paragraph("Существенные слабые места не выделены.", 11, Color.DARK_GRAY);
+                writer.paragraph("Нет замечаний с подтверждённой цитатой. Проверьте договор вручную.", 11, Color.DARK_GRAY);
             } else {
                 for (AnalysisResponse.Finding finding : analysis.findings()) {
                     writer.spacer(6);
                     writer.heading(value(finding.title(), "Условие требует проверки") + " — " + riskLabel(finding.severity()),
                             13, riskColor(finding.severity()));
-                    writer.paragraph("Пункт: " + value(finding.clause(), "не указан"), 10, Color.DARK_GRAY);
+                    if (!blank(finding.clause())) writer.paragraph("Пункт " + finding.clause(), 10, Color.DARK_GRAY);
                     if (!blank(finding.quote())) writer.paragraph("Цитата: «" + finding.quote() + "»", 10, new Color(50, 50, 50));
+                    for (var item : finding.related()) {
+                        String label = blank(item.clause()) ? "Также в договоре" : "Также в пункте " + item.clause();
+                        writer.paragraph(label + " • «" + item.quote() + "»", 10, Color.DARK_GRAY);
+                    }
                     writer.paragraph(value(finding.description(), "Описание не сформировано."), 11, Color.DARK_GRAY);
                     if (finding.legalBasis() != null) {
                         // Web PDF requests contain client data. Only render canonical local references.
@@ -84,7 +88,7 @@ public class ReportPdfService {
             }
 
             writer.spacer(12);
-            writer.paragraph(value(analysis.disclaimer(), "Информационный анализ на основе ИИ, не является юридической консультацией."),
+            writer.paragraph(value(analysis.disclaimer(), "Автоматическая проверка не заменяет консультацию юриста."),
                     9, Color.GRAY);
             writer.close();
             document.save(output);
@@ -171,6 +175,7 @@ public class ReportPdfService {
 
         private List<String> wrap(String text, float size) throws IOException {
             String clean = text == null ? "" : text.replaceAll("\\s+", " ").trim();
+            if (font.getName().contains("Arial")) clean = clean.replace('\u2011', '-');
             List<String> lines = new ArrayList<>();
             StringBuilder line = new StringBuilder();
             for (String word : clean.split(" ")) {

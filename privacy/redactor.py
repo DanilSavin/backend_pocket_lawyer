@@ -47,22 +47,33 @@ PATTERNS = [(name, re.compile(pattern, re.I)) for name, pattern in RULES]
 SAFE_LOCATIONS = {'рф', 'россия', 'россии', 'российская федерация', 'российской федерации', 'российскую федерацию'}
 
 
-def redact(text, entities):
+PARTY_ROLE = re.compile(r'заказчик(?:а|у|ом|е)?|исполнител[ьяюе]|исполнителем', re.I)
+
+
+def normalize(text):
     text = unicodedata.normalize('NFC', text.replace('\r\n', '\n').replace('\r', '\n'))
     text = re.sub(r'[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]', '', text).replace('\xa0', ' ')
-    spans = []
+    return text
+
+
+def detect(text, entities):
     for priority, (name, pattern) in enumerate(PATTERNS):
         for match in pattern.finditer(text):
             start, end = match.span('value' if 'value' in pattern.groupindex else 0)
             if not pattern.groupindex and name in ('ТЕЛЕФОН', 'ИДЕНТИФИКАТОР', 'ПАСПОРТ') and re.match(
                     r'\s*(?:₽|руб\b|рубл|р\.)', text[end:end + 16], re.I):
                 continue
-            spans.append((start, end, priority, name))
+            yield start, end, priority, name
     for start, end, kind in entities(text):
         value = text[start:end]
+        # An isolated party label is not a name. Keep every other match, including explicit fields.
+        if kind == 'PER' and PARTY_ROLE.fullmatch(value.strip()):
+            continue
         if kind in ('PER', 'LOC') and value.lower() not in SAFE_LOCATIONS and re.search(r'[a-zа-яё]', value, re.I):
-            spans.append((start, end, len(RULES), 'ФИО' if kind == 'PER' else 'АДРЕС'))
+            yield start, end, len(RULES), 'ФИО' if kind == 'PER' else 'АДРЕС'
 
+
+def merge_spans(spans):
     # Coalesce intersections rather than leaving the tail of a longer detection visible.
     groups = []
     for start, end, priority, name in sorted(spans):
@@ -73,6 +84,10 @@ def redact(text, entities):
         else:
             groups.append((start, end, priority, name))
 
+    return groups
+
+
+def mask(text, groups):
     counts, unique, ids, output = Counter(), Counter(), {}, []
     pos = 0
     for start, end, _, name in groups:
@@ -86,3 +101,8 @@ def redact(text, entities):
         pos = start + len(text[start:end].rstrip())
     output.append(text[pos:])
     return {'text': ''.join(output), 'counts': dict(counts)}
+
+
+def redact(text, entities):
+    normalized = normalize(text)
+    return mask(normalized, merge_spans(detect(normalized, entities)))

@@ -36,10 +36,10 @@ public class TelegramMessageHandler {
             if (!document.isMissingNode()) {
                 reviews.cancelTelegram(chat);
                 if (document.path("file_size").asLong() > TelegramClient.MAX_DOWNLOAD_BYTES) {
-                    telegram.message(chat, "Через Telegram доступны файлы до 20 МБ. Документ до 40 МБ можно загрузить через сайт.");
+                    telegram.message(chat, "Через Telegram доступны файлы до 20 МБ. Документ до 200 МБ можно загрузить через сайт.");
                     return;
                 }
-                telegram.message(chat, "Скрываю данные на сервере приложения. До подтверждения текст не попадёт во внешний ИИ.");
+                telegram.message(chat, "Скрываю найденные данные. Проверка начнётся только после вашего подтверждения.");
                 byte[] data = telegram.download(document.path("file_id").asText());
                 var file = new TelegramDocument(document.path("file_name").asText(), data);
                 preview(chat, reviews.prepare(file, chat));
@@ -74,8 +74,8 @@ public class TelegramMessageHandler {
                 }
             } else {
                 telegram.message(chat, "Пришлите PDF, DOCX или TXT до 20 МБ в личный чат. Telegram получит оригинал. "
-                        + "Я подготовлю копию для проверки и ручного скрытия строк. Только после подтверждения "
-                        + "передам её внешнему ИИ. Для отмены отправьте /cancel. ИИ может ошибаться.");
+                        + "Я подготовлю копию. Вы сможете скрыть строки и подтвердить отправку на проверку. "
+                        + "Для отмены отправьте /cancel. Сверяйте выводы с договором.");
             }
         } catch (DocumentValidationException e) {
             telegram.message(chat, e.getMessage());
@@ -96,7 +96,7 @@ public class TelegramMessageHandler {
         for (String line : draft.text().split("\n",-1)) numbered.append(++n).append(" | ").append(line).append('\n');
         telegram.preview(chat, numbered.toString().getBytes(StandardCharsets.UTF_8));
         telegram.message(chat, "Откройте копию и проверьте каждую строку. Программа может пропустить личные данные. "
-                + "Чтобы скрыть строки, укажите их номера, например /hide 2 5. Номера слева от | в ИИ не передаются. "
+                + "Чтобы скрыть строки, укажите их номера, например /hide 2 5. Номера слева от | в текст не входят. "
                 + "Черновик доступен 15 минут с момента подготовки. Отмена — /cancel.\n\n"
                 + "Если личных данных не осталось, отправьте эту команду для передачи текста внешнему ИИ:\n"
                 + confirmCommand(draft));

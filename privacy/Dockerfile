@@ -6,4 +6,4 @@ RUN pip install --no-cache-dir --disable-pip-version-check -r requirements.txt
 FROM deps
 COPY redactor.py server.py ./
 USER 65534:65534
-CMD ["gunicorn","--bind","0.0.0.0:8000","--timeout","100","--worker-tmp-dir","/tmp","server:application"]
+CMD ["gunicorn","--bind","0.0.0.0:8000","--timeout","240","--worker-tmp-dir","/tmp","server:application"]
